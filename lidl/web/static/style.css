@@ -203,9 +203,16 @@ dl.meta { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; 
 dl.meta dt { color: var(--muted); font-weight: 600; }
 dl.meta dd { margin: 0; }
 
+.receipt-preview {
+  width: min(100%, 420px);
+  margin: 16px auto 0;
+}
 .receipt-frame {
+  display: block;
   width: 100%;
+  max-width: 360px;
   height: 720px;
+  margin: 0 auto;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: #fff;

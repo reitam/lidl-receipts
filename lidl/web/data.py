@@ -208,7 +208,9 @@ class ReceiptStore:
         return self.pdf_path(receipt).with_suffix(".jpg")
 
     def preview_html(self, receipt: dict) -> str:
-        return build_page(receipt, logo_cache_dir=None, paper_copy=False)
+        return build_page(
+            receipt, logo_cache_dir=None, paper_copy=False, preview=True
+        )
 
     def report_paths(self) -> dict[str, Path]:
         country = self.country

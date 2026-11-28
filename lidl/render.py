@@ -211,10 +211,16 @@ def _fallback_html(receipt: dict) -> str:
     return "".join(lines)
 
 
+PREVIEW_CSS = """
+body { margin: 0 auto; }
+"""
+
+
 def build_page(
     receipt: dict,
     logo_cache_dir: Path | None = None,
     paper_copy: bool = True,
+    preview: bool = False,
 ) -> str:
     document = receipt.get("htmlPrintedReceipt") or ""
     document_styles = _document_styles(document)
@@ -245,7 +251,8 @@ def build_page(
 
     return (
         "<!doctype html><html><head><meta charset='utf-8'>"
-        f"<style>{PAGE_CSS}</style>{document_styles}</head><body>"
+        f"<style>{PAGE_CSS}{PREVIEW_CSS if preview else ''}</style>"
+        f"{document_styles}</head><body>"
         f"{copy_html}{logo_html}<div class='receipt'>{content}</div>"
         f"{_codes_html(receipt.get('codes'))}{footer_html}"
         "</body></html>"
