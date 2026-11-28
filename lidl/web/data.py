@@ -225,7 +225,7 @@ class ReceiptStore:
 
     def preview_html(self, receipt: dict) -> str:
         return build_page(
-            receipt, logo_cache_dir=None, paper_copy=False, preview=True
+            receipt, logo_cache_dir=None, paper_copy=True, preview=True
         )
 
     def report_paths(self) -> dict[str, Path]:

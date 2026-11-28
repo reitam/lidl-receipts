@@ -211,6 +211,9 @@ class WebTestCase(unittest.TestCase):
         self.assertEqual(health["receipts"], 3)
         self.assertEqual(health["version"], "2.0.0")
         self.assertIn("JPG letöltése", client.get("/receipts/T1").text)
+        preview = client.get("/receipts/T1/preview")
+        self.assertIn("BIZONYLAT MÁSOLAT", preview.text)
+        self.assertIn("NEM ADÓÜGYI BIZONYLAT", preview.text)
 
     @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
     def test_jpg_is_generated_on_demand(self) -> None:
