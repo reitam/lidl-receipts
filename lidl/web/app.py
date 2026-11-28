@@ -28,6 +28,7 @@ from ..notify import send as send_notify
 from ..receipt import receipt_datetime, receipt_total
 from ..receipt import store_name as receipt_store_name
 from ..scheduler import Scheduler, next_run_at
+from ..warranty import export_warranty_excel, load_overrides, save_overrides
 from .data import ReceiptStore, format_amount
 from .loginflow import LoginFlowStore
 from .security import SESSION_COOKIE, Auth
@@ -453,6 +454,47 @@ def create_app(
             status=status if status in ("active", "expired", "all") else "all",
             q=q,
         )
+
+    @app.post("/reports/warranty/{key}/interpretation")
+    def warranty_interpretation(
+        request: Request,
+        key: str,
+        interpretation: str = Form(""),
+        reset: str = Form(""),
+        status: str = Form("all"),
+        q: str = Form(""),
+        csrf: str = Form(""),
+    ):
+        if not auth.csrf_ok(csrf):
+            return csrf_failed(request)
+        status = status if status in ("active", "expired", "all") else "all"
+        valid_keys = {row["key"] for row in store.warranty_rows()}
+        if key not in valid_keys:
+            return flash(
+                "/reports/warranty", "Ismeretlen tétel.", "err", status=status, q=q
+            )
+
+        overrides = load_overrides(store.warranty_overrides_path)
+        if reset:
+            overrides.pop(key, None)
+            message = "Automatikus értelmezés visszaállítva."
+        else:
+            value = interpretation.strip()[:200]
+            if value:
+                overrides[key] = value
+                message = "Értelmezés mentve."
+            else:
+                overrides.pop(key, None)
+                message = "Automatikus értelmezés visszaállítva."
+        save_overrides(store.warranty_overrides_path, overrides)
+        store.invalidate_warranty()
+        try:
+            export_warranty_excel(
+                store.warranty_rows(), store.report_paths()["warranty_xlsx"]
+            )
+        except Exception:
+            log.exception("A garancia Excel újragenerálása nem sikerült.")
+        return flash("/reports/warranty", message, "ok", status=status, q=q)
 
     # -- fájlletöltések ------------------------------------------------
     @app.get("/files/{kind}")

@@ -6,6 +6,8 @@ A nyugtákon a terméknevek rövidítettek, ezért a besorolás szabályalapú,
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import unicodedata
 from collections import defaultdict
@@ -226,7 +228,60 @@ def _add_years(value: date, years: int) -> date:
         return value.replace(year=value.year + years, day=28)
 
 
-def build_warranty_rows(receipts: list[dict], output_root: Path) -> list[dict]:
+OVERRIDES_FILENAME = "warranty_overrides.json"
+
+
+def warranty_row_key(receipt_id: str, item: dict) -> str:
+    """Stabil kulcs a kézi értelmezés tárolásához."""
+    raw = "\x1f".join(
+        (
+            str(receipt_id),
+            str(item.get("art_id") or ""),
+            str(item.get("name") or ""),
+        )
+    )
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()
+
+
+def load_overrides(path: Path) -> dict[str, str]:
+    """A kézi értelmezések betöltése; hibás/hiányzó fájl esetén üres."""
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(raw, dict):
+        return {}
+    return {
+        str(key): str(value).strip()
+        for key, value in raw.items()
+        if str(value).strip()
+    }
+
+
+def save_overrides(path: Path, overrides: dict[str, str]) -> Path:
+    """A kézi értelmezések atomikus mentése."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        str(key): str(value).strip()
+        for key, value in sorted(overrides.items())
+        if str(value).strip()
+    }
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    temporary.replace(path)
+    return path
+
+
+def build_warranty_rows(
+    receipts: list[dict],
+    output_root: Path,
+    overrides: dict[str, str] | None = None,
+) -> list[dict]:
+    overrides = overrides or {}
     today = date.today()
     rows: list[dict] = []
     for receipt in receipts:
@@ -244,8 +299,13 @@ def build_warranty_rows(receipts: list[dict], output_root: Path) -> list[dict]:
             classified = classify_item(item["name"])
             if classified is None:
                 continue
-            interpretation, confidence, category = classified
-            if confidence == "Biztos":
+            auto_interpretation, confidence, category = classified
+            key = warranty_row_key(receipt_id, item)
+            manual_interpretation = overrides.get(key, "")
+            interpretation = manual_interpretation or auto_interpretation
+            if manual_interpretation:
+                note = "Kézi értelmezés."
+            elif confidence == "Biztos":
                 note = "Egyértelmű terméknév a nyugtán."
             elif confidence == "Valószínű":
                 note = "A terméknév a nyugtán rövidített; cikkszám/ár alapján következtetés."
@@ -257,6 +317,9 @@ def build_warranty_rows(receipts: list[dict], output_root: Path) -> list[dict]:
                     "store": store,
                     "original": item["name"],
                     "interpretation": interpretation,
+                    "auto_interpretation": auto_interpretation,
+                    "manual": bool(manual_interpretation),
+                    "key": key,
                     "article_id": str(item.get("art_id") or ""),
                     "price": float(item["line_total"]),
                     "expiry": expiry,

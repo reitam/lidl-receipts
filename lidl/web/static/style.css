@@ -230,6 +230,20 @@ dl.meta dd { margin: 0; }
 }
 .receipt-items td:last-child { white-space: nowrap; }
 
+.warranty-edit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 280px;
+}
+.warranty-edit input[type="text"] {
+  flex: 1 1 160px;
+  min-width: 120px;
+  padding: 6px 8px;
+  font-size: .85rem;
+}
+.warranty-edit .btn { flex: 0 0 auto; }
+
 details summary { cursor: pointer; color: var(--blue); font-weight: 600; font-size: .87rem; }
 details pre { background: #0f172a; color: #dbe7f7; padding: 12px; border-radius: 10px; overflow: auto; font-size: .78rem; }
 

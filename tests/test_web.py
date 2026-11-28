@@ -232,6 +232,48 @@ class WebTestCase(unittest.TestCase):
             render.assert_called_once()
 
     @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
+    def test_warranty_interpretation_can_be_edited(self) -> None:
+        rows = self.store.warranty_rows()
+        self.assertTrue(rows)
+        row = rows[0]
+        client, auth = self.client()
+        response = client.post(
+            f"/reports/warranty/{row['key']}/interpretation",
+            data={
+                "csrf": auth.csrf,
+                "interpretation": "Kézi teszt értelmezés",
+                "status": "all",
+                "q": "",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.store.invalidate_warranty()
+        updated = {item["key"]: item for item in self.store.warranty_rows()}
+        self.assertEqual(
+            updated[row["key"]]["interpretation"], "Kézi teszt értelmezés"
+        )
+        self.assertTrue(updated[row["key"]]["manual"])
+
+        response = client.post(
+            f"/reports/warranty/{row['key']}/interpretation",
+            data={
+                "csrf": auth.csrf,
+                "reset": "1",
+                "status": "all",
+                "q": "",
+            },
+            follow_redirects=False,
+        )
+        self.assertEqual(response.status_code, 303)
+        self.store.invalidate_warranty()
+        reset = {item["key"]: item for item in self.store.warranty_rows()}
+        self.assertEqual(
+            reset[row["key"]]["interpretation"], row["auto_interpretation"]
+        )
+        self.assertFalse(reset[row["key"]]["manual"])
+
+    @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
     def test_csrf_and_invalid_action(self) -> None:
         client, auth = self.client()
         response = client.post("/jobs/start", data={"csrf": "bad", "action": "export"})

@@ -16,7 +16,7 @@ from ..receipt import (
     store_name,
 )
 from ..render import build_page, pdf_path_for, receipt_year, render_receipts
-from ..warranty import build_warranty_rows
+from ..warranty import OVERRIDES_FILENAME, build_warranty_rows, load_overrides
 
 
 def fold(value: object) -> str:
@@ -190,15 +190,34 @@ class ReceiptStore:
         return count, total
 
     # -- kimutatások ---------------------------------------------------
+    @property
+    def warranty_overrides_path(self) -> Path:
+        return self.data_dir / OVERRIDES_FILENAME
+
+    def _warranty_overrides_mtime(self) -> float:
+        try:
+            return self.warranty_overrides_path.stat().st_mtime
+        except OSError:
+            return 0.0
+
     def warranty_rows(self) -> list[dict]:
         self.refresh()
         with self._lock:
-            if self._warranty_signature == self._signature:
+            signature = (self._signature, self._warranty_overrides_mtime())
+            if self._warranty_signature == signature:
                 return self._warranty_rows
-            rows = build_warranty_rows(self.receipts, self.output_dir)
+            overrides = load_overrides(self.warranty_overrides_path)
+            rows = build_warranty_rows(
+                self.receipts, self.output_dir, overrides=overrides
+            )
             self._warranty_rows = rows
-            self._warranty_signature = self._signature
+            self._warranty_signature = signature
             return rows
+
+    def invalidate_warranty(self) -> None:
+        with self._lock:
+            self._warranty_signature = None
+            self._warranty_rows = []
 
     # -- fájlok --------------------------------------------------------
     def pdf_path(self, receipt: dict) -> Path:

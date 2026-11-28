@@ -15,7 +15,12 @@ from .auth import AuthError, TokenStore, login_capture, login_manual
 from .export import export_index
 from .receipt import enrich_receipts, receipt_datetime, receipt_total
 from .render import render_receipts
-from .warranty import build_warranty_rows, export_warranty_excel
+from .warranty import (
+    OVERRIDES_FILENAME,
+    build_warranty_rows,
+    export_warranty_excel,
+    load_overrides,
+)
 
 ROOT = config.ROOT
 DATA_DIR = config.DATA_DIR
@@ -165,7 +170,11 @@ def cmd_warranty(args: argparse.Namespace) -> int:
     if not receipts:
         print("Nincs letöltött nyugta. Futtasd előbb: python -m lidl fetch")
         return 1
-    rows = build_warranty_rows(receipts, OUTPUT_DIR)
+    rows = build_warranty_rows(
+        receipts,
+        OUTPUT_DIR,
+        overrides=load_overrides(DATA_DIR / OVERRIDES_FILENAME),
+    )
     output = getattr(args, "output", None) or (
         OUTPUT_DIR / f"muszaki_garancia_{args.country.upper()}.xlsx"
     )

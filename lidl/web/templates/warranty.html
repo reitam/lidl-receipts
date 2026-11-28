@@ -47,7 +47,19 @@
           <td style="white-space:nowrap;">{{ row.date|dt("%Y-%m-%d") }}</td>
           <td>{{ row.store }}</td>
           <td class="mono">{{ row.original }}</td>
-          <td>{{ row.interpretation }}</td>
+          <td>
+            <form method="post" action="/reports/warranty/{{ row.key }}/interpretation" class="warranty-edit">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="status" value="{{ status }}">
+              <input type="hidden" name="q" value="{{ q }}">
+              <input type="text" name="interpretation" value="{{ row.interpretation }}" maxlength="200" title="Automatikus: {{ row.auto_interpretation }}">
+              <button class="btn small" type="submit">Mentés</button>
+              {% if row.manual %}
+              <button class="btn small" type="submit" name="reset" value="1" title="Automatikus értelmezés visszaállítása">Auto</button>
+              {% endif %}
+            </form>
+            {% if row.manual %}<span class="badge muted" style="margin-top:4px; display:inline-block;">kézi</span>{% endif %}
+          </td>
           <td class="mono">{{ row.article_id }}</td>
           <td class="num">{{ row.price|ft }}</td>
           <td style="white-space:nowrap;">{{ row.expiry|dt("%Y-%m-%d") }}</td>
@@ -70,7 +82,8 @@
 
 <p class="hint" style="margin-top:12px;">
   A besorolás szabályalapú: a nyugtán szereplő rövidített terméknév alapján
-  következtet. A tényleges garancia a csomagoláson/garancialevélen szereplő
-  feltételek szerint alakulhat.
+  következtet. Az „Értelmezés” oszlop kézzel átírható; a Mentés eltárolja,
+  az Auto visszaállítja a szabályalapú értéket. A tényleges garancia a
+  csomagoláson/garancialevélen szereplő feltételek szerint alakulhat.
 </p>
 {% endblock %}
