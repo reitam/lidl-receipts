@@ -203,9 +203,20 @@ dl.meta { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; 
 dl.meta dt { color: var(--muted); font-weight: 600; }
 dl.meta dd { margin: 0; }
 
+.receipt-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  gap: 16px;
+  align-items: start;
+}
+.receipt-details {
+  display: grid;
+  gap: 16px;
+}
 .receipt-preview {
-  width: min(100%, 420px);
-  margin: 16px auto 0;
+  width: 100%;
+  max-width: 420px;
+  margin: 0;
 }
 .receipt-frame {
   display: block;
@@ -226,6 +237,10 @@ details pre { background: #0f172a; color: #dbe7f7; padding: 12px; border-radius:
 .empty-state h2 { margin-bottom: 6px; }
 .empty-state p { color: var(--muted); margin: 0 0 16px; }
 
+@media (max-width: 1100px) {
+  .receipt-layout { grid-template-columns: 1fr; }
+  .receipt-preview { margin: 0 auto; }
+}
 @media (max-width: 980px) {
   .cards.five, .cards.three, .cards.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .actions-grid { grid-template-columns: 1fr; }
