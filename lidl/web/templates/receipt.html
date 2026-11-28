@@ -74,3 +74,30 @@
   </section>
 </div>
 {% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const frame = document.querySelector('.receipt-frame');
+    if (!frame) return;
+
+    function fitFrame() {
+      try {
+        const doc = frame.contentDocument;
+        if (!doc || !doc.querySelector('.receipt')) return;
+        const height = Math.max(
+          doc.body.scrollHeight,
+          doc.documentElement.scrollHeight
+        );
+        frame.style.height = Math.ceil(height) + 'px';
+      } catch (err) {
+        /* Marad a CSS fallback magasság. */
+      }
+    }
+
+    frame.addEventListener('load', fitFrame);
+    window.addEventListener('resize', fitFrame);
+    fitFrame();
+  })();
+</script>
+{% endblock %}
