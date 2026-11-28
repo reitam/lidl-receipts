@@ -80,11 +80,14 @@ def create_app(
     if flows is None:
         flows = LoginFlowStore(TokenStore(config.token_path(store.country)))
 
+    static_version = str(int((STATIC_DIR / "style.css").stat().st_mtime))
+
     def context(request: Request, **extra) -> dict:
         settings = settings_loader()
         base = {
             "request": request,
             "version": __version__,
+            "static_version": static_version,
             "auth_enabled": auth.enabled,
             "csrf": auth.csrf,
             "settings": settings,
