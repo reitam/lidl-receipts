@@ -15,7 +15,7 @@ from ..receipt import (
     receipt_total,
     store_name,
 )
-from ..render import build_page, pdf_path_for, receipt_year
+from ..render import build_page, pdf_path_for, receipt_year, render_receipts
 from ..warranty import build_warranty_rows
 
 
@@ -206,6 +206,22 @@ class ReceiptStore:
 
     def jpg_path(self, receipt: dict) -> Path:
         return self.pdf_path(receipt).with_suffix(".jpg")
+
+    def ensure_jpg(self, receipt: dict, quality: int = 90) -> Path:
+        """Visszaadja a JPG útvonalát; ha nincs, menet közben legyártja."""
+        path = self.jpg_path(receipt)
+        if path.is_file():
+            return path
+        render_receipts(
+            [receipt],
+            self.output_dir,
+            formats=("jpg",),
+            force=True,
+            logo_cache_dir=self.data_dir,
+            quality=quality,
+            progress=lambda _message: None,
+        )
+        return path
 
     def preview_html(self, receipt: dict) -> str:
         return build_page(

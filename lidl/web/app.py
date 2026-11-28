@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import re
 import urllib.parse
@@ -34,6 +35,8 @@ from .security import SESSION_COOKIE, Auth
 WEB_DIR = Path(__file__).resolve().parent
 TEMPLATES_DIR = WEB_DIR / "templates"
 STATIC_DIR = WEB_DIR / "static"
+
+log = logging.getLogger(__name__)
 
 PER_PAGE = 50
 TIME_RE = re.compile(r"^([01]?\d|2[0-3]):([0-5]\d)$")
@@ -371,9 +374,20 @@ def create_app(
 
     @app.get("/receipts/{receipt_id}/jpg")
     def receipt_jpg(receipt_id: str):
-        path = _receipt_file(receipt_id, ".jpg")
-        if path is None:
-            return JSONResponse({"error": "A JPG még nem készült el."}, status_code=404)
+        receipt = store.get(receipt_id)
+        if receipt is None:
+            return JSONResponse({"error": "Nincs ilyen nyugta."}, status_code=404)
+        try:
+            path = store.ensure_jpg(receipt)
+        except Exception:
+            log.exception("JPG renderelési hiba: %s", receipt_id)
+            return JSONResponse(
+                {"error": "A JPG előállítása nem sikerült."}, status_code=500
+            )
+        if not path.is_file():
+            return JSONResponse(
+                {"error": "A JPG előállítása nem sikerült."}, status_code=500
+            )
         return FileResponse(path, media_type="image/jpeg", filename=path.name)
 
     @app.get("/receipts/{receipt_id}/json")

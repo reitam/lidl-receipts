@@ -210,6 +210,23 @@ class WebTestCase(unittest.TestCase):
         health = client.get("/health").json()
         self.assertEqual(health["receipts"], 3)
         self.assertEqual(health["version"], "2.0.0")
+        self.assertIn("JPG letöltése", client.get("/receipts/T1").text)
+
+    @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
+    def test_jpg_is_generated_on_demand(self) -> None:
+        target = self.store.jpg_path(self.receipts[0])
+        target.parent.mkdir(parents=True, exist_ok=True)
+
+        def fake_render(*_args, **_kwargs):
+            target.write_bytes(b"\xff\xd8\xff\xd9")
+
+        with patch("lidl.web.data.render_receipts", side_effect=fake_render) as render:
+            client, _auth = self.client()
+            response = client.get(f"/receipts/{self.receipts[0]['id']}/jpg")
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.headers["content-type"], "image/jpeg")
+            self.assertEqual(response.content, b"\xff\xd8\xff\xd9")
+            render.assert_called_once()
 
     @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
     def test_csrf_and_invalid_action(self) -> None:
