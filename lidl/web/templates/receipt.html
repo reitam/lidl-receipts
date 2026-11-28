@@ -70,7 +70,7 @@
       <h2>Nyugta előnézete</h2>
       <a class="btn small" href="/receipts/{{ receipt.id }}/preview" target="_blank" rel="noopener">Megnyitás új lapon</a>
     </div>
-    <iframe class="receipt-frame" src="/receipts/{{ receipt.id }}/preview" title="Nyugta előnézet" loading="lazy"></iframe>
+    <iframe class="receipt-frame" src="/receipts/{{ receipt.id }}/preview" title="Nyugta előnézet" loading="lazy" scrolling="no"></iframe>
   </section>
 </div>
 {% endblock %}
@@ -89,7 +89,7 @@
           doc.body.scrollHeight,
           doc.documentElement.scrollHeight
         );
-        frame.style.height = Math.ceil(height) + 'px';
+        frame.style.height = (Math.ceil(height) + 4) + 'px';
       } catch (err) {
         /* Marad a CSS fallback magasság. */
       }
