@@ -52,13 +52,17 @@
               <input type="hidden" name="csrf" value="{{ csrf }}">
               <input type="hidden" name="status" value="{{ status }}">
               <input type="hidden" name="q" value="{{ q }}">
-              <input type="text" name="interpretation" value="{{ row.interpretation }}" maxlength="200" title="Automatikus: {{ row.auto_interpretation }}">
-              <button class="btn small" type="submit">Mentés</button>
+              <div class="warranty-edit-row">
+                <input type="text" name="interpretation" value="{{ row.interpretation }}" maxlength="200" title="Automatikus: {{ row.auto_interpretation }}">
+                <button class="btn small" type="submit">Mentés</button>
+              </div>
               {% if row.manual %}
-              <button class="btn small" type="submit" name="reset" value="1" title="Automatikus értelmezés visszaállítása">Auto</button>
+              <div class="warranty-edit-row warranty-edit-extra">
+                <button class="btn small" type="submit" name="reset" value="1" title="Automatikus értelmezés visszaállítása">Auto</button>
+                <span class="badge muted">kézi</span>
+              </div>
               {% endif %}
             </form>
-            {% if row.manual %}<span class="badge muted" style="margin-top:4px; display:inline-block;">kézi</span>{% endif %}
           </td>
           <td class="mono">{{ row.article_id }}</td>
           <td class="num">{{ row.price|ft }}</td>
