@@ -84,7 +84,16 @@ def create_app(
     if flows is None:
         flows = LoginFlowStore(TokenStore(config.token_path(store.country)))
 
-    static_version = str(int((STATIC_DIR / "style.css").stat().st_mtime))
+    static_mtimes = [
+        int(path.stat().st_mtime)
+        for path in (
+            STATIC_DIR / "style.css",
+            STATIC_DIR / "favicon.svg",
+            STATIC_DIR / "favicon.ico",
+        )
+        if path.exists()
+    ]
+    static_version = str(max(static_mtimes, default=0))
 
     def context(request: Request, **extra) -> dict:
         settings = settings_loader()
@@ -655,7 +664,10 @@ def create_app(
 
     @app.get("/favicon.ico")
     def favicon():
-        return PlainTextResponse("", status_code=204)
+        path = STATIC_DIR / "favicon.ico"
+        if not path.is_file():
+            return PlainTextResponse("", status_code=204)
+        return FileResponse(path, media_type="image/x-icon", filename="favicon.ico")
 
     return app
 

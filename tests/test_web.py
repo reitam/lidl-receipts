@@ -202,6 +202,8 @@ class WebTestCase(unittest.TestCase):
             "/jobs",
             "/receipts/T1",
             "/receipts/T1/preview",
+            "/favicon.ico",
+            "/static/favicon.svg",
         ]
         for path in paths:
             with self.subTest(path=path):
