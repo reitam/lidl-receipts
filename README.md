@@ -27,7 +27,8 @@ Docker-támogatással.
 - **Garancia-kimutatás** – a műszaki/szerszám jellegű tételek 3 éves
   garanciával, aktív/lejárt bontásban.
 - **Webes felület** – áttekintés, kereshető nyugtalista (a tételek között is),
-  nyugta-előnézet, PDF/JPG/JSON letöltés, riportok, futásnapló, beállítások.
+  nyugta-előnézet, PDF/JPG/JSON letöltés, **tételkereső Food / Non Food
+  bontással és éves/havi összesítővel**, riportok, futásnapló, beállítások.
 - **Ütemezés + ntfy** – napi automatikus frissítés, értesítés sikerrel/hibával
   (például lejárt token esetén).
 - **Docker** – egy konténer, volume-on tárolt adatokkal; a token és a nyugták

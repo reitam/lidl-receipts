@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Tételek · Lidl Plus{% endblock %}
+
+{% block content %}
+<h1>Tételek</h1>
+<p class="sub">Az összes nyugtatétel egy helyen, kereshetően és összesítve.</p>
+
+<form class="filters" method="get" action="/items">
+  <div class="field grow">
+    <label for="q">Keresés</label>
+    <input id="q" type="text" name="q" value="{{ q }}" placeholder="terméknév, cikkszám…">
+  </div>
+  <div class="field">
+    <label for="group">Bontás</label>
+    <select id="group" name="group">
+      <option value="year" {% if group == 'year' %}selected{% endif %}>Éves</option>
+      <option value="month" {% if group == 'month' %}selected{% endif %}>Havi (év/hó)</option>
+      <option value="none" {% if group == 'none' %}selected{% endif %}>Nincs bontás</option>
+    </select>
+  </div>
+  <button class="btn primary" type="submit">Keresés</button>
+  {% if q %}<a class="btn" href="/items?group={{ group }}">Törlés</a>{% endif %}
+</form>
+
+<div class="cards five" style="margin-bottom:16px;">
+  <div class="card stat">
+    <span>Találat</span>
+    <strong>{{ summary.lines }}</strong>
+    <small>tétel</small>
+  </div>
+  <div class="card stat">
+    <span>Érintett nyugta</span>
+    <strong>{{ summary.receipts }}</strong>
+    <small>{% if summary.receipts %}átlag {{ summary.average|ft }} / nyugta{% else %}nincs találat{% endif %}</small>
+  </div>
+  <div class="card stat">
+    <span>Food</span>
+    <strong>{{ summary.food|ft }}</strong>
+    <small>élelmiszer</small>
+  </div>
+  <div class="card stat">
+    <span>Non Food</span>
+    <strong>{{ summary.non_food|ft }}</strong>
+    <small>nem élelmiszer</small>
+  </div>
+  <div class="card stat">
+    <span>Összesen</span>
+    <strong>{{ summary.total|ft }}</strong>
+    <small>a szűrt tételek összege</small>
+  </div>
+</div>
+
+{% if group != 'none' and summary.buckets %}
+<section class="panel">
+  <div class="panel-head">
+    <h2>{{ 'Éves' if group == 'year' else 'Havi' }} bontás</h2>
+    <span class="hint">{{ summary.lines }} tétel · {{ summary.receipts }} nyugta</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Időszak</th>
+          <th class="num">Tételek</th>
+          <th class="num">Nyugták</th>
+          <th class="num">Food</th>
+          <th class="num">Non Food</th>
+          <th class="num">Összeg</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for bucket in summary.buckets %}
+        <tr>
+          <td>{{ bucket.label }}</td>
+          <td class="num">{{ bucket.lines }}</td>
+          <td class="num">{{ bucket.receipts }}</td>
+          <td class="num">{{ bucket.food|ft }}</td>
+          <td class="num">{{ bucket.non_food|ft }}</td>
+          <td class="num">{{ bucket.amount|ft }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot>
+        <tr>
+          <th>Összesen</th>
+          <th class="num">{{ summary.lines }}</th>
+          <th class="num">{{ summary.receipts }}</th>
+          <th class="num">{{ summary.food|ft }}</th>
+          <th class="num">{{ summary.non_food|ft }}</th>
+          <th class="num">{{ summary.total|ft }}</th>
+        </tr>
+      </tfoot>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-head">
+    <h2>Találatok</h2>
+    <span class="hint">{{ total_rows }} tétel · {{ page }} / {{ pages }} oldal</span>
+  </div>
+  {% if rows %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Dátum</th>
+          <th>Bolt</th>
+          <th>Termék</th>
+          <th>Cikkszám</th>
+          <th class="num">Menny.</th>
+          <th class="num">Egységár</th>
+          <th class="num">Food</th>
+          <th class="num">Non Food</th>
+          <th class="num">Összeg</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td style="white-space:nowrap;">{{ row.date|dt("%Y-%m-%d") }}</td>
+          <td>{{ row.store }}</td>
+          <td>{{ row.name }}</td>
+          <td class="mono">{{ row.art_id }}</td>
+          <td class="num">{{ '%g'|format(row.quantity) }}</td>
+          <td class="num">{{ row.unit_price|ft }}</td>
+          <td class="num">{{ row.food_amount|ft }}</td>
+          <td class="num">{{ row.non_food_amount|ft }}</td>
+          <td class="num">{{ row.line_total|ft }}</td>
+          <td class="num"><a class="btn small" href="/receipts/{{ row.receipt_id }}">Nyugta</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">Nincs a keresésnek megfelelő tétel.</p>
+  {% endif %}
+
+  {% if pages > 1 %}
+  <div class="btn-row" style="margin-top:12px;">
+    {% if page > 1 %}<a class="btn small" href="/items?q={{ q|urlencode }}&group={{ group }}&page={{ page - 1 }}">← Előző</a>{% endif %}
+    <span class="hint">{{ page }} / {{ pages }}</span>
+    {% if page < pages %}<a class="btn small" href="/items?q={{ q|urlencode }}&group={{ group }}&page={{ page + 1 }}">Következő →</a>{% endif %}
+  </div>
+  {% endif %}
+</section>
+
+<p class="hint" style="margin-top:12px;">
+  A keresés részleges és ékezetfüggetlen. Az összeg a találó nyugtasorok
+  összege; a kosár-szintű kedvezmények nincsenek felosztva a tételekre.
+  A Food / Non Food besorolás kulcsszavas, hozzávetőleges; a két oszlop
+  összege minden sorban az Összeg.
+</p>
+{% endblock %}

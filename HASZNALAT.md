@@ -222,6 +222,9 @@ A felület:
   naplóval és leállítással.
 - **Nyugták** – keresés a tételek között is (ékezetfüggetlen), év/bolt szűrő,
   nyugta részletei, beágyazott előnézet, PDF/JPG/JSON letöltés.
+- **Tételek** – az összes nyugtatétel külön listában, részleges és
+  ékezetfüggetlen kereséssel; a találatok Food / Non Food bontással,
+  éves vagy havi összesítővel, a keresett tételek összegével.
 - **Kimutatások** – jegyzék, garancia (aktív/lejárt, kereshető),
   Excel/CSV letöltéssel.
 - **Futások** – az utolsó 50 feladat naplóval.

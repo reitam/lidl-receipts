@@ -417,6 +417,34 @@ def create_app(
             return HTMLResponse("<p>Nincs ilyen nyugta.</p>", status_code=404)
         return HTMLResponse(store.preview_html(receipt))
 
+    # -- tételek -------------------------------------------------------
+    @app.get("/items", response_class=HTMLResponse)
+    def items_page(
+        request: Request,
+        q: str = "",
+        group: str = "year",
+        page_number: int = Query(1, alias="page"),
+    ):
+        group = group if group in ("none", "year", "month") else "year"
+        rows = store.search_items(q)
+        summary = store.item_summary(rows, group)
+        per_page = 100
+        pages = max(1, math.ceil(len(rows) / per_page))
+        page_number = max(1, min(page_number, pages))
+        start = (page_number - 1) * per_page
+        return page(
+            request,
+            "items.html",
+            active="items",
+            q=q,
+            group=group,
+            rows=rows[start : start + per_page],
+            total_rows=len(rows),
+            page=page_number,
+            pages=pages,
+            summary=summary,
+        )
+
     # -- kimutatások ---------------------------------------------------
     @app.get("/reports", response_class=HTMLResponse)
     def reports_page(request: Request):
@@ -644,7 +672,8 @@ def create_app(
     # -- egyéb ---------------------------------------------------------
     @app.get("/health")
     def health():
-        stats = store.stats()
+        # A healthcheck ne építse fel a teljes tételindexet.
+        stats = store.stats(food_split=False)
         running = manager.current()
         history = manager.history(20)
         latest = running or (history[0] if history else None)

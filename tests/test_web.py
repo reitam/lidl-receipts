@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from lidl.categories import classify_food
 from lidl.jobs import JobManager
 from lidl.web import app as web_app
 from lidl.web.app import create_app
@@ -100,6 +101,8 @@ class WebTestCase(unittest.TestCase):
         self.assertAlmostEqual(stats["total"], 28722.0)
         self.assertEqual(self.store.years(), [2025, 2024])
         self.assertIn("Tatabánya, Szent Borbála utca", self.store.stores())
+        for row in stats["yearly"]:
+            self.assertEqual(row["food"] + row["non_food"], round(row["total"]))
 
     def test_search_is_accent_insensitive_and_searches_items(self) -> None:
         self.assertEqual(len(self.store.search("tatabanya")), 2)
@@ -107,6 +110,38 @@ class WebTestCase(unittest.TestCase):
         self.assertEqual([item["id"] for item in self.store.search("0446001")], ["T1"])
         self.assertEqual([item["id"] for item in self.store.search("siófok")], ["T2"])
         self.assertEqual([item["id"] for item in self.store.search("", 2025)], ["T3"])
+
+    def test_item_search_and_summary(self) -> None:
+        rows = self.store.search_items("sarokc")
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["name"], "AKK SAROKC")
+        summary = self.store.item_summary(rows, "year")
+        self.assertEqual(summary["lines"], 1)
+        self.assertEqual(summary["receipts"], 1)
+        self.assertAlmostEqual(summary["total"], 11111.0)
+        self.assertAlmostEqual(summary["food"], 0.0)
+        self.assertAlmostEqual(summary["non_food"], 11111.0)
+        self.assertEqual([bucket["period"] for bucket in summary["buckets"]], ["2024"])
+
+        rows = self.store.search_items("bor")
+        self.assertEqual(len(rows), 2)
+        summary = self.store.item_summary(rows, "month")
+        self.assertEqual(summary["lines"], 2)
+        self.assertEqual(summary["receipts"], 2)
+        self.assertAlmostEqual(summary["total"], 2998.0)
+        self.assertAlmostEqual(summary["food"], 2998.0)
+        self.assertAlmostEqual(summary["non_food"], 0.0)
+        self.assertEqual(
+            [bucket["period"] for bucket in summary["buckets"]],
+            ["2025-01", "2024-11"],
+        )
+
+    def test_food_classification(self) -> None:
+        self.assertEqual(classify_food("AKK SAROKC"), "Non Food")
+        self.assertEqual(classify_food("MOSÓSZER"), "Non Food")
+        self.assertEqual(classify_food("RITMUS CIPŐ"), "Non Food")
+        self.assertEqual(classify_food("CIPÓ"), "Food")
+        self.assertEqual(classify_food("CSÁSZÁRBUCI"), "Food")
 
     def test_items_are_parsed_from_html(self) -> None:
         items = self.store.items(self.receipts[0])
@@ -195,6 +230,9 @@ class WebTestCase(unittest.TestCase):
             "/",
             "/receipts",
             "/receipts?q=sarokc",
+            "/items",
+            "/items?q=sarokc",
+            "/items?group=month&q=sarokc",
             "/reports",
             "/reports/warranty",
             "/settings",

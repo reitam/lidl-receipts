@@ -8,6 +8,7 @@ import unicodedata
 from datetime import datetime
 from pathlib import Path
 
+from ..categories import FOOD, NON_FOOD, classify_food
 from ..receipt import (
     enrich_receipts,
     parse_items,
@@ -35,6 +36,22 @@ def format_amount(value: float, suffix: str = " Ft") -> str:
     return f"{text}{suffix}" if suffix else text
 
 
+HONAPOK = (
+    "január",
+    "február",
+    "március",
+    "április",
+    "május",
+    "június",
+    "július",
+    "augusztus",
+    "szeptember",
+    "október",
+    "november",
+    "december",
+)
+
+
 class ReceiptStore:
     """A JSON nyugták a forrás; mtime alapján cache-el, hogy gyors legyen."""
 
@@ -54,6 +71,7 @@ class ReceiptStore:
         self._receipts: list[dict] = []
         self._by_id: dict[str, dict] = {}
         self._items: dict[str, list[dict]] = {}
+        self._item_index: list[dict] | None = None
         self._warranty_signature = None
         self._warranty_rows: list[dict] = []
 
@@ -88,6 +106,7 @@ class ReceiptStore:
             self._receipts = receipts
             self._by_id = {str(item.get("id") or ""): item for item in receipts}
             self._items.clear()
+            self._item_index = None
             self._warranty_signature = None
             self._signature = signature
 
@@ -149,8 +168,138 @@ class ReceiptStore:
                 break
         return result
 
+    # -- tételek -------------------------------------------------------
+    def item_rows(self) -> list[dict]:
+        """Az összes nyugtatétel egy lapos, kereshető listában."""
+        self.refresh()
+        with self._lock:
+            if self._item_index is not None:
+                return self._item_index
+            rows: list[dict] = []
+            for receipt in self._receipts:
+                moment = receipt_datetime(receipt)
+                store = store_name(receipt)
+                receipt_id = str(receipt.get("id") or "")
+                for item in self.items(receipt):
+                    name = str(item.get("name") or "")
+                    amount = float(item.get("line_total") or 0)
+                    category = classify_food(name)
+                    rows.append(
+                        {
+                            "receipt_id": receipt_id,
+                            "date": moment,
+                            "store": store,
+                            "name": name,
+                            "art_id": str(item.get("art_id") or ""),
+                            "quantity": float(item.get("quantity") or 0),
+                            "unit_price": float(item.get("unit_price") or 0),
+                            "line_total": amount,
+                            "category": category,
+                            "food_amount": amount if category == FOOD else 0.0,
+                            "non_food_amount": (
+                                amount if category == NON_FOOD else 0.0
+                            ),
+                            "tax": str(item.get("tax") or ""),
+                        }
+                    )
+            rows.sort(
+                key=lambda row: (row["date"] or datetime.min, row["name"]),
+                reverse=True,
+            )
+            self._item_index = rows
+            return rows
+
+    def search_items(self, query: str = "") -> list[dict]:
+        """Részleges, ékezetfüggetlen keresés a tételek között."""
+        needle = fold(query)
+        if not needle:
+            return self.item_rows()
+        result: list[dict] = []
+        for row in self.item_rows():
+            haystack = (row["name"], row["art_id"])
+            if any(needle in fold(value) for value in haystack):
+                result.append(row)
+        return result
+
+    def item_summary(self, rows: list[dict], group: str = "year") -> dict:
+        """A találatok összesítője, opcionális éves/havi bontással."""
+        food_total = sum(float(row["food_amount"] or 0) for row in rows)
+        non_food_total = sum(float(row["non_food_amount"] or 0) for row in rows)
+        total = food_total + non_food_total
+        receipt_ids = {row["receipt_id"] for row in rows if row["receipt_id"]}
+        summary = {
+            "total": total,
+            "food": food_total,
+            "non_food": non_food_total,
+            "lines": len(rows),
+            "receipts": len(receipt_ids),
+            "average": total / len(receipt_ids) if receipt_ids else 0.0,
+            "buckets": [],
+        }
+        if group not in ("year", "month"):
+            return summary
+
+        buckets: dict[str, dict] = {}
+        for row in rows:
+            moment = row["date"]
+            if moment is None:
+                period, label = "ismeretlen", "Ismeretlen dátum"
+            elif group == "month":
+                period = f"{moment.year}-{moment.month:02d}"
+                label = f"{moment.year}. {HONAPOK[moment.month - 1]}"
+            else:
+                period = str(moment.year)
+                label = period
+            bucket = buckets.setdefault(
+                period,
+                {
+                    "period": period,
+                    "label": label,
+                    "amount": 0.0,
+                    "food": 0.0,
+                    "non_food": 0.0,
+                    "lines": 0,
+                    "receipts": set(),
+                },
+            )
+            bucket["amount"] += float(row["line_total"] or 0)
+            bucket["food"] += float(row["food_amount"] or 0)
+            bucket["non_food"] += float(row["non_food_amount"] or 0)
+            bucket["lines"] += 1
+            if row["receipt_id"]:
+                bucket["receipts"].add(row["receipt_id"])
+
+        for bucket in buckets.values():
+            bucket["receipts"] = len(bucket["receipts"])
+        summary["buckets"] = sorted(
+            buckets.values(),
+            key=lambda bucket: (
+                bucket["period"] == "ismeretlen",
+                bucket["period"],
+            ),
+            reverse=True,
+        )
+        return summary
+
+    def item_category_totals_by_year(self) -> dict[int, tuple[float, float]]:
+        """A Food / Non Food nyers tételek összege évenként."""
+        totals: dict[int, list[float]] = {}
+        for row in self.item_rows():
+            moment = row["date"]
+            if moment is None:
+                continue
+            bucket = totals.setdefault(moment.year, [0.0, 0.0])
+            if row["category"] == NON_FOOD:
+                bucket[1] += float(row["line_total"] or 0)
+            else:
+                bucket[0] += float(row["line_total"] or 0)
+        return {
+            year: (values[0], values[1])
+            for year, values in totals.items()
+        }
+
     # -- statisztika ---------------------------------------------------
-    def stats(self) -> dict:
+    def stats(self, food_split: bool = True) -> dict:
         receipts = self.receipts
         dated = [receipt_datetime(item) for item in receipts if receipt_datetime(item)]
         yearly: dict[int, dict] = {}
@@ -161,6 +310,30 @@ class ReceiptStore:
             bucket = yearly.setdefault(moment.year, {"year": moment.year, "count": 0, "total": 0.0})
             bucket["count"] += 1
             bucket["total"] += receipt_total(receipt)
+        # A Food / Non Food bontást a tételek arányában osztjuk el a nyugta
+        # végösszegére, így a két oszlop összege pontosan a régi Összeg.
+        if food_split:
+            category_totals = self.item_category_totals_by_year()
+            for bucket in yearly.values():
+                food_raw, non_food_raw = category_totals.get(
+                    bucket["year"], (0.0, 0.0)
+                )
+                total_int = round(bucket["total"])
+                food_weight = max(food_raw, 0.0)
+                non_food_weight = max(non_food_raw, 0.0)
+                weight_total = food_weight + non_food_weight
+                if weight_total > 0:
+                    food_int = round(total_int * food_weight / weight_total)
+                    food_int = max(0, min(total_int, food_int))
+                else:
+                    food_int = total_int
+                bucket["food"] = food_int
+                bucket["non_food"] = total_int - food_int
+        else:
+            for bucket in yearly.values():
+                bucket["food"] = 0
+                bucket["non_food"] = 0
+
         files = list(self.receipts_dir.glob("*.json"))
         pdfs = list(self.output_dir.glob("*/*.pdf")) if self.output_dir.is_dir() else []
         return {

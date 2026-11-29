@@ -47,17 +47,23 @@
   </div>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Év</th><th class="num">Nyugták</th><th class="num">Összeg</th></tr></thead>
+      <thead><tr><th>Év</th><th class="num">Nyugták</th><th class="num">Food</th><th class="num">Non Food</th><th class="num">Összeg</th></tr></thead>
       <tbody>
         {% for row in stats.yearly %}
         <tr>
           <td>{{ row.year }}</td>
           <td class="num">{{ row.count }}</td>
+          <td class="num">{{ row.food|ft }}</td>
+          <td class="num">{{ row.non_food|ft }}</td>
           <td class="num">{{ row.total|ft }}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
+  <p class="hint" style="margin-top:8px;">
+    A Food / Non Food bontás a tételek arányában, a nyugta-végösszegekhez
+    igazítva; a besorolás kulcsszavas, hozzávetőleges.
+  </p>
 </section>
 {% endblock %}
