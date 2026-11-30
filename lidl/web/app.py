@@ -1,4 +1,4 @@
-"""Webes felület a Lidl Plus e-nyugta archívumhoz (FastAPI)."""
+"""Webes felület a Lidl nyugták archívumhoz (FastAPI)."""
 
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ def create_app(
     settings_loader=config.load_settings,
     flows: LoginFlowStore | None = None,
 ) -> FastAPI:
-    app = FastAPI(title="Lidl Plus e-nyugták", docs_url=None, redoc_url=None)
+    app = FastAPI(title="Lidl nyugták", docs_url=None, redoc_url=None)
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))

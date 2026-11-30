@@ -1,4 +1,4 @@
-# Lidl Plus e-nyugta archívum
+# Lidl nyugták – e-nyugta archívum (nem hivatalos)
 
 [![tests](https://github.com/reitam/lidl-receipts/actions/workflows/tests.yml/badge.svg)](https://github.com/reitam/lidl-receipts/actions/workflows/tests.yml)
 
@@ -144,6 +144,33 @@ A token és a nyugták személyes adatok. A `data/` és a `nyugtak/` nincs a
 repóban (`.gitignore`, `.dockerignore`), és a naplók sem tartalmazzák a
 tokenet. A webes felületet ne tedd ki nyilvános internetre; használj VPN-t
 (pl. Tailscale) vagy legalább erős jelszót (`LIDL_UI_PASSWORD`).
+
+## Jogi nyilatkozat
+
+Ez egy **független, nem hivatalos** projekt. Semmilyen kapcsolatban nem áll a
+Lidllel, a Lidl Magyarországgal, a Schwarz Csoporttal vagy a Lidl Plus
+szolgáltatással, és nem azok megbízásából, támogatásával vagy jóváhagyásával
+készült. A „Lidl”, a „Lidl Plus” és a hozzájuk tartozó márkajelzések a
+jogosultak védjegyei; itt kizárólag leíró jelleggel szerepelnek.
+
+Az alkalmazás **saját, egyéni célra** készült: a saját fiókhoz tartozó
+elektronikus nyugták helyi archiválására, keresésére és kimutatások
+készítésére. Nem nyújt hozzáférést más felhasználók adataihoz, és nem
+terjeszti vagy helyettesíti a Lidl szolgáltatását.
+
+A szoftver „ahogy van” állapotban, bármilyen garancia nélkül érhető el. A
+használatból eredő következményekért – ideértve a Lidl felhasználási
+feltételeinek esetleges megsértését is – kizárólag a felhasználó felel. A
+projekt nem hivatalos API-t használ, amely bármikor változhat; a szerző nem
+vállal felelősséget az adatvesztésért vagy a szolgáltatás megszakadásáért.
+
+> **English:** This is an independent, unofficial project. It is not
+> affiliated with, endorsed by, or sponsored by Lidl, Lidl Magyarország, the
+> Schwarz Group or the Lidl Plus service. “Lidl” and “Lidl Plus” are
+> trademarks of their respective owners and are used here only descriptively.
+> The software is intended for personal use with your own account and data,
+> is provided “as is”, without warranty of any kind, and is used at your own
+> risk.
 
 ## Licenc
 

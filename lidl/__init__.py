@@ -1,3 +1,3 @@
-"""Lidl Plus e-nyugta letöltő (nem hivatalos)."""
+"""Lidl e-nyugta letöltő (nem hivatalos)."""
 
-__version__ = "2.0.1"
+__version__ = "2.1.0"

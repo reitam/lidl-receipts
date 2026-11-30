@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Lidl Plus e-nyugták{% endblock %}</title>
+<meta name="theme-color" content="#0a313b">
+<title>{% block title %}Lidl nyugták{% endblock %}</title>
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', path='favicon.svg') }}?v={{ static_version }}">
 <link rel="icon" type="image/x-icon" href="/favicon.ico?v={{ static_version }}">
 <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}?v={{ static_version }}">
@@ -12,7 +13,7 @@
 <header>
   <div class="wrap header-inner">
     <div class="brand">
-      <a href="/">Lidl Plus</a>
+      <a href="/">Lidl nyugták</a>
       <span>e-nyugta archívum</span>
     </div>
     <nav>
@@ -44,7 +45,7 @@
 </main>
 
 <footer class="wrap">
-  Lidl Plus e-nyugta archívum · v{{ version }} · {{ country }}
+  Lidl nyugták · e-nyugta archívum · v{{ version }} · {{ country }}
   · nem hivatalos eszköz, a token és a nyugták helyben maradnak.
 </footer>
 {% block scripts %}{% endblock %}
