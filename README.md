@@ -18,6 +18,23 @@ Docker-támogatással.
 > marad. Az API bármikor változhat. A Lidl és a Lidl Plus a Lidl
 > védjegyei; ez a projekt nem áll kapcsolatban a Lidllel.
 
+## Képernyőképek
+
+A felület bemutató, generált adatokkal (a repóban nem szerepel valódi nyugta
+vagy személyes adat).
+
+| Áttekintés | Tételek |
+|---|---|
+| [![Áttekintés](docs/screenshots/dashboard.png)](docs/screenshots/dashboard.png) | [![Tételek](docs/screenshots/items.png)](docs/screenshots/items.png) |
+
+| Nyugták | Nyugta részletei |
+|---|---|
+| [![Nyugták](docs/screenshots/receipts.png)](docs/screenshots/receipts.png) | [![Nyugta részletei](docs/screenshots/receipt.png)](docs/screenshots/receipt.png) |
+
+| Kimutatások | Mobil nézet |
+|---|---|
+| [![Kimutatások](docs/screenshots/reports.png)](docs/screenshots/reports.png) | [![Mobil nézet](docs/screenshots/mobile.png)](docs/screenshots/mobile.png) |
+
 ## Mit tud?
 
 - **Letöltés** – a fiókhoz tartozó összes e-nyugta nyers JSON-ja, inkrementálisan.
