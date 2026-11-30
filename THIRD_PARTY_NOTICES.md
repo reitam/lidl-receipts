@@ -18,7 +18,8 @@ A teljes licencszövegek a csomagokban, illetve azok forrásrepóiban találhat�
 | [httpx](https://www.python-httpx.org/) (csak tesztekhez) | BSD-3-Clause |
 | [Python](https://www.python.org/) | PSF-2.0 |
 
-A Docker image ezeken felül tartalmazza:
+A Docker image ezeken felül tartalmazza (a böngészős bejelentkezés
+csomagjai csak `INSTALL_LIVE_LOGIN=1` build esetén):
 
 - **Chromium** (Playwright és Debian csomag) – BSD-3-Clause és további nyílt
   forráskódú licencek; a részletes lista a Chromium forrásfájában található.

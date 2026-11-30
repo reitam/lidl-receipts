@@ -25,27 +25,30 @@ RUN pip install --no-cache-dir -r requirements.txt \
  && python -m playwright install --with-deps chromium \
  && rm -rf /var/lib/apt/lists/*
 
-# Böngészős bejelentkezéshez: virtuális X display + VNC + noVNC.
-# A Google Chrome stable kerül előnybe a Debian Chromiummal szemben, mert a
-# Lidl Akamai védelme a Chromium ujjlenyomatát könnyebben blokkolja.
-# Az INSTALL_GOOGLE_CHROME=0 build argumentummal kihagyható (csak Chromium).
+# Kísérleti böngészős bejelentkezés: virtuális X display + VNC + noVNC.
+# Alapból NEM épül be; INSTALL_LIVE_LOGIN=1 build argumentummal kapcsolható.
+# A Google Chrome stable a Lidl Akamai védelme miatt előnyös; a
+# INSTALL_GOOGLE_CHROME=0 kihagyja (csak Debian Chromium).
+ARG INSTALL_LIVE_LOGIN=0
 ARG INSTALL_GOOGLE_CHROME=1
-RUN apt-get update \
- && apt-get install -y --no-install-recommends \
-      xvfb \
-      x11vnc \
-      novnc \
-      websockify \
-      openbox \
-      chromium \
-      wget \
- && if [ "$INSTALL_GOOGLE_CHROME" = "1" ]; then \
-      wget -q -O /tmp/google-chrome.deb \
-        https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb \
-      && (dpkg -i /tmp/google-chrome.deb || apt-get -f install -y) \
-      && rm -f /tmp/google-chrome.deb; \
-    fi \
- && rm -rf /var/lib/apt/lists/*
+RUN if [ "$INSTALL_LIVE_LOGIN" = "1" ]; then \
+      apt-get update \
+      && apt-get install -y --no-install-recommends \
+           xvfb \
+           x11vnc \
+           novnc \
+           websockify \
+           openbox \
+           chromium \
+           wget \
+      && if [ "$INSTALL_GOOGLE_CHROME" = "1" ]; then \
+           wget -q -O /tmp/google-chrome.deb \
+             https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb \
+           && (dpkg -i /tmp/google-chrome.deb || apt-get -f install -y) \
+           && rm -f /tmp/google-chrome.deb; \
+         fi \
+      && rm -rf /var/lib/apt/lists/*; \
+    fi
 
 # A felhasználó és az adatmappák a kód ELŐTT készülnek, így a kódváltozás
 # nem invalidálja újra ezt a réteget. A Playwright a böngészőket

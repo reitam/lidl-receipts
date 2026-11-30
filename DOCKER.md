@@ -52,62 +52,53 @@ A jelszó csak környezeti változóból jön; nem kerül a `config.json`-ba.
 
 ## Első bejelentkezés
 
-A Docker image tartalmazza a böngészős bejelentkezéshez szükséges
-Xvfb + Chromium + noVNC stacket. A felületen a **Lidl fiók** oldalon:
+A webes felületen a **Lidl fiók → Manuális bejelentkezés** az alapértelmezett
+út:
 
-1. Kattints a **Böngészős bejelentkezés indítása** gombra.
-2. A szerveren elindul egy Chromium; a képe a felületen jelenik meg
-   (noVNC). Fogadd el a sütiket, majd lépj be a **lidl.hu**-ra
+1. Nyisd meg a felületet, majd a **Lidl fiók** menüpontot.
+2. Kattints a **Manuális bejelentkezés indítása** gombra.
+3. Nyisd meg a **lidl.hu**-t ugyanabban a böngészőben, és lépj be
    e-mail/jelszóval vagy Google-fiókkal. Így a Lidl Plus kliensnél már nem
    kér SMS-t/reCAPTCHA-t.
-3. Kattints a **Bejelentkeztem, tovább** gombra. Az app megnyitja a Lidl Plus
-   engedélyező URL-jét, elkapja a `com.lidlplus.app://callback` visszairányítást,
-   és elmenti a tokent a `data/token_HU.json`-ba.
-4. Siker esetén a böngészőablak bezárul; a felület visszavált.
+4. Nyisd meg a felület által adott **Lidl Plus engedélyező URL**-t
+   ugyanebben a böngészőben. A böngésző végül a
+   `com.lidlplus.app://callback?...` címre próbál menni (hibás oldal) – ez
+   normális.
+5. Másold ki a **teljes URL-t** a címsorból (ha nem látszik: F12 → Network →
+   Preserve log), illeszd be a felületre (a **Beillesztés a vágólapról**
+   gomb is működik), és nyomd meg a **Bejelentkezés befejezése** gombot.
 
-A böngésző profilja a `data/login-browser-profile` mappában marad, így a
-lidl.hu-s session később is használható. Ha más fiókkal akarsz belépni,
-állítsd le a konténert, töröld ezt a mappát, és indítsd újra.
-
-Ha a böngészős mód nem elérhető (pl. `LIDL_LIVE_LOGIN=0`), a **Manuális
-bejelentkezés** szakaszban a callback URL-t kézzel is beillesztheted.
 Konténerből a parancssori mód is működik:
 
 ```bash
 docker compose exec -it lidl python -m lidl login --manual
 ```
 
-### A böngészős bejelentkezés részletei
-
-- A böngésző a konténerben, egy virtuális X kijelzőn fut; a VNC/WebSocket
-  csak a konténeren belül, localhoston figyel, a felület proxizza.
-- Generált jelszóhoz a felület **„Beillesztés a böngészőbe”** mezőjét
-  használd: kattints a böngészőben a jelszó/email mezőre, majd a saját
-  gépeden Ctrl+V-vel illeszd be a szöveget az app mezőjébe, és küldd el.
-  A szerver a fókuszált mezőbe írja; nem kell begépelni. Az „Enter is”
-  kapcsolóval a küldés után rögtön le is nyomja az Entert.
-- A noVNC oldalsávjában külön vágólap panel is van, de a fenti mező
-  egyszerűbb és megbízhatóbb.
-- A böngészős bejelentkezéshez a Docker image a **Google Chrome stable**
-  böngészőt használja (a Debian Chromiumnál jobban átmegy a Lidl Akamai
-  védelmén); a build a Google-től tölti le. Ha nem kell,
-  `INSTALL_GOOGLE_CHROME=0` build argumentummal kihagyható, ilyenkor a
-  Chromiumra esik vissza.
-- Ha a Lidl „Access Denied” oldalt ad (Akamai-blokk), a felület
-  **„Böngésző profil törlése”** gombjával töröld a profilt, és indíts új
-  bejelentkezést. Ezután újra be kell lépni a lidl.hu-ra.
-- A böngésző a konténerben `--no-sandbox` kapcsolóval fut, mert a konténer
-  `no-new-privileges` beállítása mellett a Chromium sandbox nem indul el.
-  Az izolációt a konténer és a LAN/Tailscale adja; a felületet ne tedd ki
-  nyilvános internetre.
-- A böngésző a `/data/login-browser-profile` profilban tárolja a Lidl/Google
-  cookie-kat; ez ugyanolyan érzékeny, mint a token. A `data/` mappát védd.
-- A felületet ne tedd ki nyilvános internetre: a böngészős login egy
-  konténerbeli böngészőt vezérel. Használj `LIDL_UI_PASSWORD`-t vagy
-  Tailscale-t.
-- Egyszerre egy bejelentkezés fut; a session 15 perc után lejár.
-
 A token a `data/token_HU.json` fájlba kerül, a volume-on marad.
+
+### Opcionális, kísérleti böngészős bejelentkezés
+
+A böngészős (noVNC) login alapból **ki van kapcsolva**, mert a Lidl anti-bot
+védelme (Akamai) a szerveroldali böngészőt „Access Denied” vagy
+„Túlterheltek vagyunk” válasszal blokkolhatja. Ha mégis kipróbálnád:
+
+- a image-et `INSTALL_LIVE_LOGIN=1` build argumentummal kell építeni
+  (opcionálisan `INSTALL_GOOGLE_CHROME=0` a Chrome stable kihagyásához),
+- és a `.env`-ben `LIDL_LIVE_LOGIN=1` kell.
+
+Utána a felületen a **Böngészős bejelentkezés indítása** gomb jelenik meg:
+a szerveren indul egy Chrome, a képe a felületen látható (noVNC). A
+lidl.hu-s belépés után a **Bejelentkeztem, tovább** gombra az app elkapja a
+callbacket. A generált jelszót a **„Beillesztés a böngészőbe”** mezőbe
+illesztheted (Ctrl+V + Küldés), így nem kell begépelni.
+
+Ha a Lidl **„Access Denied”** oldalt ad, a felület **„Böngésző profil
+törlése”** gombjával töröld a profilt, és indíts új bejelentkezést.
+A böngésző a konténerben `--no-sandbox` kapcsolóval fut (a
+`no-new-privileges` miatt); a profil a `data/login-browser-profile`-ban
+tárolja a cookie-kat, ezért a `data/` mappát védd. Egyszerre egy login fut,
+a session 15 perc után lejár. A felületet ne tedd ki nyilvános internetre:
+használj `LIDL_UI_PASSWORD`-t vagy Tailscale-t.
 
 ## Ha lejár a token
 
@@ -120,9 +111,9 @@ Lidl-oldali változás). Ilyenkor:
 - a felület tetején megjelenik, hogy nincs érvényes token,
 - ntfy esetén jön a **„Lidl: bejelentkezés szükséges”** értesítés.
 
-Teendő: **Lidl fiók → Böngészős bejelentkezés indítása**, majd a fenti
-lépések. A meglévő token ellenőrizhető a **Token ellenőrzése** gombbal is
-(frissíti, és ha nem megy, azonnal jelzi).
+Teendő: **Lidl fiók → Manuális bejelentkezés**, majd a fenti lépések.
+A meglévő token ellenőrizhető a **Token ellenőrzése** gombbal is (frissíti,
+és ha nem megy, azonnal jelzi).
 
 > **Fontos:** a refresh token minden frissítésnél **rotálódik** – a régi
 > azonnal érvénytelenné válik. Ezért **egyszerre csak egy példány**

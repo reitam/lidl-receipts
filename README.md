@@ -41,9 +41,10 @@ vagy személyes adat).
 - **Webes felület** – áttekintés, kereshető nyugtalista (a tételek között is),
   nyugta-előnézet, PDF/JPG/JSON letöltés, **tételkereső Food / Non Food
   bontással és éves/havi összesítővel**, riportok, futásnapló, beállítások.
-- **Böngészős bejelentkezés** – a webes felületről indítható, szerveroldali
-  (noVNC) vagy helyi böngészőablakos Lidl-login; nem kell DevTools, callback
-  URL-t másolni. A lidl.hu-s SSO miatt SMS/reCAPTCHA nélkül működik.
+- **Kísérleti böngészős bejelentkezés** – opcionális, alapból kikapcsolt
+  szerveroldali (noVNC) vagy helyi böngészőablakos Lidl-login. A lidl.hu-s
+  SSO miatt SMS/reCAPTCHA nélkül működhet, de a Lidl anti-bot védelme
+  blokkolhatja; az alapértelmezett út a manuális callback-beillesztés.
 - **Ütemezés + ntfy** – napi automatikus frissítés, értesítés sikerrel/hibával
   (például lejárt token esetén).
 - **Docker** – egy konténer, volume-on tárolt adatokkal; a token és a nyugták
@@ -87,18 +88,20 @@ Lidl saját oldalán kerül felhasználásra. Az eszköz csak a visszakapott
 egyszeri kódot váltja tokenre, és a refresh tokent tárolja helyben
 (`data/token_HU.json`).
 
-A webes felületen a **Lidl fiók → Bejelentkezés böngészővel** az ajánlott út:
-a szerver (Docker) esetén a böngésző a szerveren fut, és a felületen
-keresztül vezérelhető (noVNC); helyi Windows/macOS appnál külön
-böngészőablak nyílik. Először a **lidl.hu**-ra kell belépni (e-mail/jelszó
-vagy Google), utána a **Bejelentkeztem, tovább** gombra az app elvégzi a
-Lidl Plus engedélyezést, és elkapja a callbacket. A generált jelszó a
-felület **„Beillesztés a böngészőbe”** mezőjével (Ctrl+V + Küldés) írható
-a távoli böngésző fókuszált mezőjébe. Nem kell DevTools, Network fül vagy
-URL-másolás.
+A webes felületen a **Lidl fiók → Manuális bejelentkezés** az alapértelmezett
+út: a **lidl.hu**-ra bejelentkezés után a felület által adott Lidl Plus
+engedélyező URL-t ugyanabban a böngészőben megnyitva a callback URL-t kell
+beilleszteni (a **Beillesztés a vágólapról** gomb segít). Így nem kell a
+szerveroldali böngészőre támaszkodni, amit a Lidl anti-bot védelme
+blokkolhat.
 
-A kézi beillesztés (callback URL) fallbackként megmaradt a **Lidl fiók**
-oldalon, illetve a CLI-ben:
+A **kísérleti böngészős bejelentkezés** (szerveroldali noVNC vagy helyi
+böngészőablak) opcionális, alapból ki van kapcsolva; bekapcsolása külön
+Docker build argumentumot (`INSTALL_LIVE_LOGIN=1`) és `LIDL_LIVE_LOGIN=1`
+beállítást igényel. A generált jelszóhoz ott a **„Beillesztés a
+böngészőbe”** mező (Ctrl+V + Küldés) szolgál.
+
+A kézi beillesztés a **Lidl fiók** oldalon, illetve a CLI-ben is elérhető:
 
 - Windowson a `python -m lidl login` egy ideiglenes
   `com.lidlplus.app://` protokoll-kezelővel kapja el a callbacket.

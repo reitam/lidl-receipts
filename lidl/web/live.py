@@ -84,7 +84,7 @@ def novnc_web_page() -> str | None:
 
 def live_capability() -> dict[str, Any]:
     """A böngészős bejelentkezés elérhetősége ezen a telepítésen."""
-    enabled = os.environ.get("LIDL_LIVE_LOGIN", "1").strip().lower()
+    enabled = os.environ.get("LIDL_LIVE_LOGIN", "0").strip().lower()
     if enabled in ("0", "false", "no", "off"):
         return {
             "available": False,

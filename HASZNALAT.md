@@ -46,31 +46,34 @@ Ha kész, ezt írja ki: `Kész. Következő lépés: ...`
 
 ## 2. Bejelentkezés (egyszer, vagy ha lejár a token)
 
-### Böngészős bejelentkezés a webes felületen (ajánlott)
+### Manuális bejelentkezés a webes felületen (alapértelmezett)
 
 1. Indítsd el a felületet (`.\start_lidl.bat`, vagy Dockerben a konténert),
    majd nyisd meg a **Lidl fiók** oldalt.
-2. Kattints a **Böngészős bejelentkezés indítása** gombra.
-   - Helyi Windows/macOS appnál külön böngészőablak nyílik.
-   - Docker/szerver esetén a böngésző a szerveren fut, és a felületen
-     keresztül vezérelhető (noVNC).
-3. Fogadd el a sütiket, majd lépj be a **lidl.hu**-ra e-mail/jelszóval vagy
-   Google-fiókkal. Így a Lidl Plus kliensnél már nem kér SMS-t/reCAPTCHA-t.
-   A generált jelszót ne gépeld be: kattints a böngészőben a jelszó mezőre,
-   majd a felület **„Beillesztés a böngészőbe”** mezőjébe illeszd be
-   (Ctrl+V), és küldd el. Az „Enter is” kapcsoló a küldés után Entert is nyom.
-4. Kattints a **Bejelentkeztem, tovább** gombra. Az app megnyitja a Lidl Plus
-   engedélyező URL-jét, elkapja a `com.lidlplus.app://callback`
-   visszairányítást, és elmenti a tokent.
-5. Siker esetén a böngésző bezárul; a felület visszavált.
+2. Kattints a **Manuális bejelentkezés indítása** gombra.
+3. Nyisd meg a **lidl.hu**-t ugyanabban a böngészőben, és lépj be
+   e-mail/jelszóval vagy Google-fiókkal. Így a Lidl Plus kliensnél már nem
+   kér SMS-t/reCAPTCHA-t.
+4. Nyisd meg a felület által adott **Lidl Plus engedélyező URL**-t
+   ugyanebben a böngészőben. A böngésző végül a
+   `com.lidlplus.app://callback?...` címre próbál menni (hibás oldal) – ez
+   normális.
+5. Másold ki a **teljes URL-t** a címsorból (ha nem látszik: F12 → Network →
+   Preserve log), illeszd be a felületre (a **Beillesztés a vágólapról**
+   gomb is működik), és nyomd meg a **Bejelentkezés befejezése** gombot.
 
-Ha a böngészős mód nem elérhető (régi telepítés, `LIDL_LIVE_LOGIN=0`), a
-**Manuális bejelentkezés** szakaszt használd a Lidl fiók oldalon, vagy a
-lenti CLI-parancsot.
+### Kísérleti böngészős bejelentkezés (opcionális)
 
-Ha a Lidl **„Access Denied”** oldalt ad (Akamai-blokk), a böngészős
-bejelentkezés oldalon a **„Profil törlése”** gombbal töröld a böngésző
-profilját, majd indíts új bejelentkezést.
+A szerveroldali, streamelt böngészős login alapból **ki van kapcsolva**,
+mert a Lidl anti-bot védelme blokkolhatja. Bekapcsolása: a Docker image
+`INSTALL_LIVE_LOGIN=1` build argumentummal, és a `.env`-ben
+`LIDL_LIVE_LOGIN=1`. Utána a **Böngészős bejelentkezés indítása** gomb:
+helyi Windows/macOS appnál külön ablak nyílik; Dockerben a böngésző a
+szerveren fut, a felületen vezérelhető (noVNC). A generált jelszót a
+**„Beillesztés a böngészőbe”** mezőbe illesztheted (Ctrl+V + Küldés).
+Ha a Lidl **„Access Denied”** vagy **„Túlterheltek vagyunk”** választ ad,
+a böngészős oldalon a **„Profil törlése”** gombbal töröld a profilt, és
+próbáld újra később; ez a mód nem garantált.
 
 ### CLI-s bejelentkezés
 

@@ -13,7 +13,7 @@ services:
       LIDL_LANGUAGE: hu
       LIDL_UI_PASSWORD: ${LIDL_UI_PASSWORD:-}
       LIDL_APP_VERSION: ${LIDL_APP_VERSION:-}
-      LIDL_LIVE_LOGIN: ${LIDL_LIVE_LOGIN:-1}
+      LIDL_LIVE_LOGIN: ${LIDL_LIVE_LOGIN:-0}
     volumes:
       - ${LIDL_DATA_PATH:-./data}:/data
       - ${LIDL_OUTPUT_PATH:-./nyugtak}:/nyugtak
