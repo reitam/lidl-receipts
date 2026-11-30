@@ -92,8 +92,10 @@ a szerver (Docker) esetén a böngésző a szerveren fut, és a felületen
 keresztül vezérelhető (noVNC); helyi Windows/macOS appnál külön
 böngészőablak nyílik. Először a **lidl.hu**-ra kell belépni (e-mail/jelszó
 vagy Google), utána a **Bejelentkeztem, tovább** gombra az app elvégzi a
-Lidl Plus engedélyezést, és elkapja a callbacket. Nem kell DevTools,
-Network fül vagy URL-másolás.
+Lidl Plus engedélyezést, és elkapja a callbacket. A generált jelszó a
+felület **„Beillesztés a böngészőbe”** mezőjével (Ctrl+V + Küldés) írható
+a távoli böngésző fókuszált mezőjébe. Nem kell DevTools, Network fül vagy
+URL-másolás.
 
 A kézi beillesztés (callback URL) fallbackként megmaradt a **Lidl fiók**
 oldalon, illetve a CLI-ben:

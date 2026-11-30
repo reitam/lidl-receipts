@@ -56,6 +56,9 @@ Ha kész, ezt írja ki: `Kész. Következő lépés: ...`
      keresztül vezérelhető (noVNC).
 3. Fogadd el a sütiket, majd lépj be a **lidl.hu**-ra e-mail/jelszóval vagy
    Google-fiókkal. Így a Lidl Plus kliensnél már nem kér SMS-t/reCAPTCHA-t.
+   A generált jelszót ne gépeld be: kattints a böngészőben a jelszó mezőre,
+   majd a felület **„Beillesztés a böngészőbe”** mezőjébe illeszd be
+   (Ctrl+V), és küldd el. Az „Enter is” kapcsoló a küldés után Entert is nyom.
 4. Kattints a **Bejelentkeztem, tovább** gombra. Az app megnyitja a Lidl Plus
    engedélyező URL-jét, elkapja a `com.lidlplus.app://callback`
    visszairányítást, és elmenti a tokent.

@@ -81,8 +81,13 @@ docker compose exec -it lidl python -m lidl login --manual
 
 - A böngésző a konténerben, egy virtuális X kijelzőn fut; a VNC/WebSocket
   csak a konténeren belül, localhoston figyel, a felület proxizza.
-- A noVNC oldalsávjában van **vágólap** panel: ha jelszókezelőből másolnál,
-  oda illeszd be, majd a böngészőben Ctrl+V-vel illeszd be.
+- Generált jelszóhoz a felület **„Beillesztés a böngészőbe”** mezőjét
+  használd: kattints a böngészőben a jelszó/email mezőre, majd a saját
+  gépeden Ctrl+V-vel illeszd be a szöveget az app mezőjébe, és küldd el.
+  A szerver a fókuszált mezőbe írja; nem kell begépelni. Az „Enter is”
+  kapcsolóval a küldés után rögtön le is nyomja az Entert.
+- A noVNC oldalsávjában külön vágólap panel is van, de a fenti mező
+  egyszerűbb és megbízhatóbb.
 - A böngésző a konténerben `--no-sandbox` kapcsolóval fut, mert a konténer
   `no-new-privileges` beállítása mellett a Chromium sandbox nem indul el.
   Az izolációt a konténer és a LAN/Tailscale adja; a felületet ne tedd ki

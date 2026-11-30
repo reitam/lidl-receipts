@@ -52,6 +52,30 @@
     </form>
     <a class="btn" href="/auth">Vissza</a>
   </div>
+
+  <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+    <h3 style="margin:0 0 6px; font-size:.95rem;">Beillesztés a böngészőbe</h3>
+    <p class="hint" style="margin:0 0 8px;">
+      Kattints a fenti böngészőben a jelszó- vagy e-mail mezőre, majd ide
+      illeszd be a szöveget (Ctrl+V), és küldd el. Így a generált jelszót nem
+      kell begépelni.
+    </p>
+    <div class="btn-row" style="align-items:center;">
+      <input
+        id="send-text"
+        type="password"
+        autocomplete="off"
+        spellcheck="false"
+        placeholder="Jelszó, e-mail vagy kód"
+        style="flex:1 1 240px; min-width:0; border:1px solid var(--border); border-radius:9px; padding:8px 10px;"
+      >
+      <button class="btn primary" type="button" id="send-text-btn">Küldés a böngészőbe</button>
+      <label class="checkline" style="margin:0;">
+        <input type="checkbox" id="send-enter"> Enter is
+      </label>
+    </div>
+    <p class="hint" id="send-status" style="margin:6px 0 0;"></p>
+  </div>
 </section>
 
 <section class="panel">
@@ -80,6 +104,10 @@
   const frame = document.getElementById('vnc-frame');
   const wrap = document.getElementById('vnc-wrap');
   const wait = document.getElementById('vnc-wait');
+  const sendInput = document.getElementById('send-text');
+  const sendButton = document.getElementById('send-text-btn');
+  const sendEnter = document.getElementById('send-enter');
+  const sendStatus = document.getElementById('send-status');
   const terminal = new Set(['success', 'error', 'cancelled', 'expired']);
   let connected = false;
   let stopped = false;
@@ -144,6 +172,47 @@
       message.textContent = 'Nem sikerült elküldeni a kérést; próbáld újra.';
       advancing = false;
       advance.disabled = false;
+    }
+  });
+
+  async function sendText() {
+    if (!sendInput || !sendButton) return;
+    const text = sendInput.value;
+    if (!text) {
+      sendInput.focus();
+      return;
+    }
+    sendButton.disabled = true;
+    if (sendStatus) sendStatus.textContent = 'Küldés a böngészőnek…';
+    try {
+      const response = await fetch('/auth/live/type', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          csrf,
+          text,
+          submit: Boolean(sendEnter && sendEnter.checked),
+        }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || 'Nem sikerült elküldeni a szöveget.');
+      }
+      sendInput.value = '';
+      if (sendStatus) sendStatus.textContent = 'Elküldve a böngészőnek.';
+      sendInput.focus();
+    } catch (error) {
+      if (sendStatus) sendStatus.textContent = error.message;
+    } finally {
+      sendButton.disabled = false;
+    }
+  }
+
+  sendButton?.addEventListener('click', sendText);
+  sendInput?.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      sendText();
     }
   });
 

@@ -87,6 +87,7 @@ class FakeLiveManager:
         self.session = None
         self.advanced = False
         self.cancelled = False
+        self.typed = []
         self.capability_data = {
             "available": True,
             "mode": "novnc",
@@ -108,6 +109,10 @@ class FakeLiveManager:
 
     def advance(self, token):
         self.advanced = True
+        return True
+
+    def type_text(self, token, text, submit=False):
+        self.typed.append((text, submit))
         return True
 
     def cancel(self, token):
@@ -418,6 +423,34 @@ class WebTestCase(unittest.TestCase):
         )
         self.assertEqual(cancel.status_code, 303)
         self.assertTrue(live.cancelled)
+
+    @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
+    def test_live_type_text_endpoint(self) -> None:
+        live = FakeLiveManager()
+        client, auth = self.client_with_live(live)
+        client.post(
+            "/auth/live/start",
+            data={"csrf": auth.csrf},
+            follow_redirects=False,
+        )
+        response = client.post(
+            "/auth/live/type",
+            json={"csrf": auth.csrf, "text": "titkos-jelszo", "submit": True},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(live.typed, [("titkos-jelszo", True)])
+
+        denied = client.post(
+            "/auth/live/type",
+            json={"csrf": "rossz", "text": "x", "submit": False},
+        )
+        self.assertEqual(denied.status_code, 403)
+
+        empty = client.post(
+            "/auth/live/type",
+            json={"csrf": auth.csrf, "text": "", "submit": False},
+        )
+        self.assertEqual(empty.status_code, 400)
 
     @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
     def test_pages_render(self) -> None:

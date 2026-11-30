@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import logging
 import os
+import queue
 import secrets
 import shutil
 import signal
@@ -218,6 +219,9 @@ class LiveSession:
     processes: list[subprocess.Popen] = field(default_factory=list)
     advance_event: threading.Event = field(default_factory=threading.Event)
     stop_event: threading.Event = field(default_factory=threading.Event)
+    input_queue: queue.Queue[tuple[str, bool]] = field(
+        default_factory=lambda: queue.Queue(maxsize=8)
+    )
     lock: threading.RLock = field(default_factory=threading.RLock)
 
     def matches(self, token: str | None) -> bool:
@@ -319,6 +323,22 @@ class LiveLoginManager:
         if session is None:
             return False
         session.advance_event.set()
+        return True
+
+    def type_text(
+        self, token: str | None, text: str, submit: bool = False
+    ) -> bool:
+        """A távoli böngésző fókuszált mezőjébe illeszti a szöveget."""
+        text = str(text or "")
+        if not text or len(text) > 4096:
+            return False
+        session = self._valid_session(token)
+        if session is None:
+            return False
+        try:
+            session.input_queue.put_nowait((text, bool(submit)))
+        except queue.Full:
+            return False
         return True
 
     def cancel(self, token: str | None) -> bool:
@@ -424,6 +444,7 @@ class LiveLoginManager:
                 except Exception:
                     session.set_status("error", "A böngészőablak bezáródott.")
                     break
+                self._drain_inputs(session, context)
                 if captured:
                     self._finish(session, captured[0])
                     break
@@ -439,6 +460,24 @@ class LiveLoginManager:
             session.set_status("error", f"Váratlan hiba: {str(exc)[:240]}")
         finally:
             self._cleanup(session, browser, playwright)
+
+    def _drain_inputs(self, session: LiveSession, context) -> None:
+        while True:
+            try:
+                text, submit = session.input_queue.get_nowait()
+            except queue.Empty:
+                break
+            try:
+                pages = list(getattr(context, "pages", []) or [])
+                target = pages[-1] if pages else None
+                if target is None:
+                    continue
+                target.bring_to_front()
+                target.keyboard.insert_text(text)
+                if submit:
+                    target.keyboard.press("Enter")
+            except Exception:
+                log.warning("A böngészőbe küldött szöveget nem sikerült beilleszteni.")
 
     def _finish(self, session: LiveSession, callback_url: str) -> None:
         state = extract_state(callback_url)

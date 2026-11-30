@@ -392,6 +392,37 @@ def create_app(
             live.advance(session.token)
         return RedirectResponse("/auth/live", status_code=303)
 
+    @app.post("/auth/live/type")
+    async def auth_live_type(request: Request):
+        try:
+            payload = await request.json()
+        except Exception:
+            return JSONResponse({"error": "Hibás kérés."}, status_code=400)
+        if not isinstance(payload, dict):
+            return JSONResponse({"error": "Hibás kérés."}, status_code=400)
+        if not auth.csrf_ok(str(payload.get("csrf") or "")):
+            return JSONResponse(
+                {"error": "Érvénytelen biztonsági token."}, status_code=403
+            )
+        session = _live_session(request)
+        if session is None:
+            return JSONResponse(
+                {"error": "Nincs aktív bejelentkezés."}, status_code=404
+            )
+        text = str(payload.get("text") or "")
+        if not text or len(text) > 4096:
+            return JSONResponse(
+                {"error": "Üres vagy túl hosszú szöveg."}, status_code=400
+            )
+        if not live.type_text(
+            session.token, text, bool(payload.get("submit"))
+        ):
+            return JSONResponse(
+                {"error": "A szöveget most nem lehet elküldeni."},
+                status_code=409,
+            )
+        return JSONResponse({"ok": True})
+
     @app.post("/auth/live/cancel")
     def auth_live_cancel(request: Request, csrf: str = Form("")):
         if not auth.csrf_ok(csrf):
