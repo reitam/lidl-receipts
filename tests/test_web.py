@@ -60,75 +60,6 @@ def receipt(
     }
 
 
-class FakeLiveSession:
-    def __init__(self, token: str = "livetoken"):
-        self.token = token
-        self.status = "waiting_login"
-        self.message = "Jelentkezz be."
-        self.mode = "novnc"
-
-    def matches(self, token: str | None) -> bool:
-        return token == self.token
-
-    def snapshot(self) -> dict:
-        return {
-            "status": self.status,
-            "label": "Jelentkezz be a lidl.hu-ra",
-            "message": self.message,
-            "mode": "novnc",
-            "ready": True,
-            "can_advance": self.status == "waiting_login",
-            "expires_in": 900,
-        }
-
-
-class FakeLiveManager:
-    def __init__(self):
-        self.session = None
-        self.advanced = False
-        self.cancelled = False
-        self.typed = []
-        self.capability_data = {
-            "available": True,
-            "mode": "novnc",
-            "reason": "",
-        }
-
-    def capability(self) -> dict:
-        return dict(self.capability_data)
-
-    def current(self):
-        return self.session
-
-    def current_active(self):
-        return self.session
-
-    def start(self, country=None, language=None):
-        self.session = FakeLiveSession()
-        return self.session
-
-    def advance(self, token):
-        self.advanced = True
-        return True
-
-    def type_text(self, token, text, submit=False):
-        self.typed.append((text, submit))
-        return True
-
-    def cancel(self, token):
-        self.cancelled = True
-        return True
-
-    def websocket_port(self, token):
-        return None
-
-    def reset_profile(self):
-        self.session = None
-
-    def shutdown(self):
-        pass
-
-
 class WebTestCase(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory(prefix="lidl-test-")
@@ -352,13 +283,6 @@ class WebTestCase(unittest.TestCase):
         )
         return TestClient(app), auth
 
-    def client_with_live(self, live) -> tuple["TestClient", Auth]:
-        auth = Auth("")
-        app = create_app(
-            self.store, self.manager, auth, lambda: self.settings, None, live
-        )
-        return TestClient(app), auth
-
     def test_live_session_state_and_capability(self) -> None:
         flow = LoginFlow(
             state="state",
@@ -385,75 +309,6 @@ class WebTestCase(unittest.TestCase):
             capability = live_capability()
             self.assertFalse(capability["available"])
             self.assertIn("ki van kapcsolva", capability["reason"])
-
-    @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
-    def test_live_login_routes_with_fake_manager(self) -> None:
-        live = FakeLiveManager()
-        client, auth = self.client_with_live(live)
-        page = client.get("/auth")
-        self.assertEqual(page.status_code, 200)
-        self.assertIn("Bejelentkezés böngészővel", page.text)
-
-        start = client.post(
-            "/auth/live/start",
-            data={"csrf": auth.csrf},
-            follow_redirects=False,
-        )
-        self.assertEqual(start.status_code, 303)
-        self.assertEqual(start.headers["location"], "/auth/live")
-        self.assertIn("lidl_live_login", start.headers.get("set-cookie", ""))
-
-        view = client.get("/auth/live")
-        self.assertEqual(view.status_code, 200)
-        self.assertIn("Bejelentkeztem, tovább", view.text)
-
-        status = client.get("/auth/live/status")
-        self.assertEqual(status.status_code, 200)
-        self.assertEqual(status.json()["status"], "waiting_login")
-
-        advance = client.post(
-            "/auth/live/advance",
-            data={"csrf": auth.csrf},
-            follow_redirects=False,
-        )
-        self.assertEqual(advance.status_code, 303)
-        self.assertTrue(live.advanced)
-
-        cancel = client.post(
-            "/auth/live/cancel",
-            data={"csrf": auth.csrf},
-            follow_redirects=False,
-        )
-        self.assertEqual(cancel.status_code, 303)
-        self.assertTrue(live.cancelled)
-
-    @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
-    def test_live_type_text_endpoint(self) -> None:
-        live = FakeLiveManager()
-        client, auth = self.client_with_live(live)
-        client.post(
-            "/auth/live/start",
-            data={"csrf": auth.csrf},
-            follow_redirects=False,
-        )
-        response = client.post(
-            "/auth/live/type",
-            json={"csrf": auth.csrf, "text": "titkos-jelszo", "submit": True},
-        )
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(live.typed, [("titkos-jelszo", True)])
-
-        denied = client.post(
-            "/auth/live/type",
-            json={"csrf": "rossz", "text": "x", "submit": False},
-        )
-        self.assertEqual(denied.status_code, 403)
-
-        empty = client.post(
-            "/auth/live/type",
-            json={"csrf": auth.csrf, "text": "", "submit": False},
-        )
-        self.assertEqual(empty.status_code, 400)
 
     @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
     def test_pages_render(self) -> None:

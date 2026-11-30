@@ -54,26 +54,28 @@ Ha kész, ezt írja ki: `Kész. Következő lépés: ...`
 3. Nyisd meg a **lidl.hu**-t ugyanabban a böngészőben, és lépj be
    e-mail/jelszóval vagy Google-fiókkal. Így a Lidl Plus kliensnél már nem
    kér SMS-t/reCAPTCHA-t.
-4. Nyisd meg a felület által adott **Lidl Plus engedélyező URL**-t
-   ugyanebben a böngészőben. A böngésző végül a
-   `com.lidlplus.app://callback?...` címre próbál menni (hibás oldal) – ez
-   normális.
-5. Másold ki a **teljes URL-t** a címsorból (ha nem látszik: F12 → Network →
-   Preserve log), illeszd be a felületre (a **Beillesztés a vágólapról**
-   gomb is működik), és nyomd meg a **Bejelentkezés befejezése** gombot.
+4. Nyisd meg a böngésző **fejlesztői eszközeit**: **F12** vagy
+   **Ctrl+Shift+I**. Válaszd a **Network** fület, kapcsold be a
+   **Preserve log** opciót, és a szűrőbe írd: `callback`.
+5. Másold ki a felület által adott **Lidl Plus engedélyező URL**-t az
+   **URL másolása** gombbal, majd illeszd be **ugyanannak a lapnak a
+   címsorába, ahol a DevTools nyitva van**, és nyomj Entert. (A
+   **Megnyitás új lapon** gomb új lapot nyit, ahol nincs DevTools – a
+   DevTools-os módszerhez ne azt használd.)
+6. A Lidl bejelentkezés után a callback URL a **Network** fülön jelenik meg
+   egy `callback?code=…` sorban (Status: **canceled**), akkor is, ha a
+   böngésző nem mutat hibaoldalt. Kattints a sorra jobb gombbal →
+   **Copy** → **Copy link address** (Chrome magyarul: **Hivatkozás
+   címének másolása**). Ha nem találod, a sor **Headers → Request URL**
+   mezőjéből is kimásolhatod.
+7. Illeszd be a **Callback URL vagy kód** mezőbe (a **Beillesztés a
+   vágólapról** gomb is működik), és nyomd meg a **Bejelentkezés
+   befejezése** gombot.
 
-### Kísérleti böngészős bejelentkezés (opcionális)
+![A callback kérés a DevTools Network fülén](lidl/web/static/login-network.png)
 
-A szerveroldali, streamelt böngészős login alapból **ki van kapcsolva**,
-mert a Lidl anti-bot védelme blokkolhatja. Bekapcsolása: a Docker image
-`INSTALL_LIVE_LOGIN=1` build argumentummal, és a `.env`-ben
-`LIDL_LIVE_LOGIN=1`. Utána a **Böngészős bejelentkezés indítása** gomb:
-helyi Windows/macOS appnál külön ablak nyílik; Dockerben a böngésző a
-szerveren fut, a felületen vezérelhető (noVNC). A generált jelszót a
-**„Beillesztés a böngészőbe”** mezőbe illesztheted (Ctrl+V + Küldés).
-Ha a Lidl **„Access Denied”** vagy **„Túlterheltek vagyunk”** választ ad,
-a böngészős oldalon a **„Profil törlése”** gombbal töröld a profilt, és
-próbáld újra később; ez a mód nem garantált.
+> Illusztráció: a callback sor a Network fülön; jobb klikk → Copy →
+> Copy link address.
 
 ### CLI-s bejelentkezés
 

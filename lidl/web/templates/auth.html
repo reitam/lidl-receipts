@@ -20,46 +20,6 @@
   <span class="hint">A jelszó és az SMS-kód kizárólag a Lidl saját oldalán kerül felhasználásra.</span>
 </p>
 
-{% if live and live.available %}
-<section class="panel">
-  <div class="panel-head">
-    <h2>Bejelentkezés böngészővel (ajánlott)</h2>
-    {% if live_session %}<span class="badge run">{{ live_session.label }}</span>{% endif %}
-  </div>
-
-  {% if live_session %}
-  <p class="hint" style="margin:6px 0 12px;">{{ live_session.message }}</p>
-  <div class="btn-row">
-    <a class="btn primary" href="/auth/live">Böngészős bejelentkezés folytatása</a>
-    <form method="post" action="/auth/live/cancel" class="inline-form">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button class="btn danger" type="submit">Megszakítás</button>
-    </form>
-  </div>
-  {% else %}
-  <p class="hint" style="margin:6px 0 10px;">
-    {% if live.mode == 'novnc' %}
-    A böngésző a szerveren fut, és ezen a felületen keresztül vezérled.
-    Nem kell telepíteni semmit, és bármilyen kliensböngészőről működik
-    (Chrome, Firefox, Edge, Opera, telefon).
-    {% else %}
-    A böngészőablak ezen a gépen nyílik meg; a kliensböngésződ nem számít.
-    Jelentkezz be a lidl.hu-ra, majd kattints a Tovább gombra.
-    {% endif %}
-  </p>
-  <ol style="padding-left:18px; font-size:.9rem; margin:0 0 12px; color:var(--muted);">
-    <li>A böngészőben nyisd meg a <b>lidl.hu</b>-t, és lépj be e-mail/jelszóval vagy Google-fiókkal.</li>
-    <li>Kattints a <b>Bejelentkeztem, tovább</b> gombra – az app automatikusan kéri a Lidl Plus hozzáférést.</li>
-    <li>A visszairányítást elkapjuk, a token elmentődik; SMS/reCAPTCHA csak akkor kérhet, ha a lidl.hu session nem érvényes.</li>
-  </ol>
-  <form method="post" action="/auth/live/start">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button class="btn primary" type="submit">Böngészős bejelentkezés indítása</button>
-  </form>
-  {% endif %}
-</section>
-{% endif %}
-
 {% if token_exists %}
 <form method="post" action="/auth/check" class="panel" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
   <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -68,30 +28,58 @@
 </form>
 {% endif %}
 
-<details class="panel" {% if flow or not (live and live.available) %}open{% endif %}>
+<details class="panel" open>
   <summary>Manuális bejelentkezés (callback URL beillesztése)</summary>
 
   <div style="margin-top:14px;">
     {% if flow %}
     <h2>Bejelentkezés folyamatban</h2>
-    <ol style="padding-left:18px; font-size:.9rem; margin:10px 0;">
+
+    <ol style="padding-left:18px; font-size:.9rem; margin:10px 0; line-height:1.55;">
       <li>Ha még nem vagy bejelentkezve, nyisd meg a
         <a href="https://www.lidl.hu/" target="_blank" rel="noopener">lidl.hu-t</a>,
         és lépj be e-mail/jelszóval vagy Google-fiókkal. Így a Lidl Plus
         kliensnél már nem kér SMS-t/reCAPTCHA-t.</li>
-      <li>Nyisd meg az alábbi <b>Lidl Plus engedélyező URL</b>-t ugyanabban a böngészőben.</li>
-      <li>A böngésző végül egy hibás oldalt mutat:
-        <span class="mono">com.lidlplus.app://callback?...</span> – ez normális.</li>
-      <li>Másold ki a <b>teljes URL-t</b> a címsorból (ha nem látszik, F12 → Network),
-        és illeszd be ide. A vágólapos gomb ezt megkönnyíti.</li>
+      <li>Nyisd meg a böngésző <b>fejlesztői eszközeit</b>:
+        <b>F12</b> vagy <b>Ctrl+Shift+I</b>. Válaszd a <b>Network</b> fület,
+        kapcsold be a <b>Preserve log</b> opciót, és a szűrőmezőbe írd be:
+        <code>callback</code>.</li>
+      <li>Másold ki a lenti <b>Lidl Plus engedélyező URL</b>-t az
+        <b>URL másolása</b> gombbal, majd illeszd be <b>ugyanannak a lapnak
+        a címsorába, ahol a DevTools nyitva van</b>, és nyomj Entert.
+        <span class="hint">(A „Megnyitás új lapon” gomb külön lapot nyit,
+        ahol nincs DevTools – a DevTools-os módszerhez ne azt használd.)</span></li>
+      <li>A Lidl bejelentkezés után a böngésző <b>nem biztos, hogy hibaoldalt
+        mutat</b>. A callback URL a <b>Network</b> fülön jelenik meg egy
+        <code>callback?code=…</code> sorban (Status: <i>canceled</i>).
+        Kattints rá jobb gombbal → <b>Copy</b> → <b>Copy link address</b>
+        (Chrome magyarul: <b>Hivatkozás címének másolása</b>). Ha nem
+        találod, kattints a sorra, és a <b>Headers → Request URL</b> mezőből
+        is kimásolhatod.</li>
+      <li>Illeszd be ide a <b>Callback URL vagy kód</b> mezőbe (vagy használd
+        a <b>Beillesztés a vágólapról</b> gombot), majd kattints a
+        <b>Bejelentkezés befejezése</b> gombra.</li>
     </ol>
+
+    <figure style="margin:12px 0 16px;">
+      <img
+        src="/static/login-network.png?v={{ static_version }}"
+        alt="Chrome DevTools Network fül a callback kéréssel"
+        style="max-width:100%; border:1px solid var(--border); border-radius:10px; display:block;"
+      >
+      <figcaption class="hint" style="margin-top:6px;">
+        Illusztráció: a callback sor a Network fülön; jobb klikk →
+        Copy → Copy link address.
+      </figcaption>
+    </figure>
+
     <div class="field">
       <label for="auth-url">Lidl Plus engedélyező URL</label>
       <textarea id="auth-url" rows="3" readonly style="width:100%;">{{ flow.url }}</textarea>
     </div>
     <div class="btn-row" style="margin-top:8px;">
       <button class="btn small" type="button" id="copy-url">URL másolása</button>
-      <a class="btn small" href="{{ flow.url }}" target="_blank" rel="noopener">Megnyitás</a>
+      <a class="btn small" href="{{ flow.url }}" target="_blank" rel="noopener">Megnyitás új lapon</a>
       <span class="hint">Lejár: {{ flow.expires_in // 60 }} perc</span>
     </div>
 
@@ -112,10 +100,11 @@
       <button class="btn small" type="submit">Mégse</button>
     </form>
     {% else %}
-    <h2>Új manuális bejelentkezés</h2>
+    <h2>Manuális bejelentkezés</h2>
     <p class="hint" style="margin-top:10px;">
-      Indítsd el a folyamatot, jelentkezz be a lidl.hu-ra, majd nyisd meg a
-      kapott Lidl Plus URL-t. A callback URL-t ide kell visszailleszteni.
+      A folyamat két részből áll: bejelentkezés a lidl.hu-ra, majd a Lidl Plus
+      engedélyező URL megnyitása. A callback URL a böngésző Network fülén
+      jelenik meg; az útmutató a következő lépésben végigvezet.
     </p>
     <form method="post" action="/auth/start" style="margin-top:14px;">
       <input type="hidden" name="csrf" value="{{ csrf }}">

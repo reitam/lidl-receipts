@@ -124,6 +124,7 @@ def create_app(
             STATIC_DIR / "style.css",
             STATIC_DIR / "favicon.svg",
             STATIC_DIR / "favicon.ico",
+            STATIC_DIR / "login-network.png",
         )
         if path.exists()
     ]
@@ -259,17 +260,12 @@ def create_app(
 
     @app.get("/auth", response_class=HTMLResponse)
     def auth_page(request: Request):
-        active_session = live.current_active()
         return page(
             request,
             "auth.html",
-            flow=None if active_session else flows.current(),
+            flow=flows.current(),
             token_exists=store.token_exists(),
             active="auth",
-            live=_capability_for(request),
-            live_session=(
-                active_session.snapshot() if active_session else None
-            ),
         )
 
     @app.post("/auth/start")

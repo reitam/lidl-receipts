@@ -60,13 +60,27 @@ A webes felületen a **Lidl fiók → Manuális bejelentkezés** az alapértelme
 3. Nyisd meg a **lidl.hu**-t ugyanabban a böngészőben, és lépj be
    e-mail/jelszóval vagy Google-fiókkal. Így a Lidl Plus kliensnél már nem
    kér SMS-t/reCAPTCHA-t.
-4. Nyisd meg a felület által adott **Lidl Plus engedélyező URL**-t
-   ugyanebben a böngészőben. A böngésző végül a
-   `com.lidlplus.app://callback?...` címre próbál menni (hibás oldal) – ez
-   normális.
-5. Másold ki a **teljes URL-t** a címsorból (ha nem látszik: F12 → Network →
-   Preserve log), illeszd be a felületre (a **Beillesztés a vágólapról**
-   gomb is működik), és nyomd meg a **Bejelentkezés befejezése** gombot.
+4. Nyisd meg a böngésző **fejlesztői eszközeit**: **F12** vagy
+   **Ctrl+Shift+I**. Válaszd a **Network** fület, kapcsold be a
+   **Preserve log** opciót, és a szűrőbe írd: `callback`.
+5. Másold ki a felület által adott **Lidl Plus engedélyező URL**-t az
+   **URL másolása** gombbal, majd illeszd be **ugyanannak a lapnak a
+   címsorába, ahol a DevTools nyitva van**, és nyomj Entert. (A
+   **Megnyitás új lapon** gomb új lapot nyit, ahol nincs DevTools – a
+   DevTools-os módszerhez ne azt használd.)
+6. A callback URL a **Network** fülön jelenik meg egy `callback?code=…`
+   sorban (Status: **canceled**), akkor is, ha a böngésző nem mutat
+   hibaoldalt. Kattints a sorra jobb gombbal → **Copy** → **Copy link
+   address** (Chrome magyarul: **Hivatkozás címének másolása**). Ha nem
+   találod, a sor **Headers → Request URL** mezőjéből is kimásolhatod.
+7. Illeszd be a **Callback URL vagy kód** mezőbe (a **Beillesztés a
+   vágólapról** gomb is működik), és nyomd meg a **Bejelentkezés
+   befejezése** gombot.
+
+![A callback kérés a DevTools Network fülén](lidl/web/static/login-network.png)
+
+> Illusztráció: a callback sor a Network fülön; jobb klikk → Copy →
+> Copy link address.
 
 Konténerből a parancssori mód is működik:
 
@@ -79,30 +93,6 @@ Lidl Plus klienst használja, ezért SMS-t is kérhet; a webes manuális flow
 a lidl.hu-s SSO miatt kényelmesebb.
 
 A token a `data/token_HU.json` fájlba kerül, a volume-on marad.
-
-### Opcionális, kísérleti böngészős bejelentkezés
-
-A böngészős (noVNC) login alapból **ki van kapcsolva**, mert a Lidl anti-bot
-védelme (Akamai) a szerveroldali böngészőt „Access Denied” vagy
-„Túlterheltek vagyunk” válasszal blokkolhatja. Ha mégis kipróbálnád:
-
-- a image-et `INSTALL_LIVE_LOGIN=1` build argumentummal kell építeni
-  (opcionálisan `INSTALL_GOOGLE_CHROME=0` a Chrome stable kihagyásához),
-- és a `.env`-ben `LIDL_LIVE_LOGIN=1` kell.
-
-Utána a felületen a **Böngészős bejelentkezés indítása** gomb jelenik meg:
-a szerveren indul egy Chrome, a képe a felületen látható (noVNC). A
-lidl.hu-s belépés után a **Bejelentkeztem, tovább** gombra az app elkapja a
-callbacket. A generált jelszót a **„Beillesztés a böngészőbe”** mezőbe
-illesztheted (Ctrl+V + Küldés), így nem kell begépelni.
-
-Ha a Lidl **„Access Denied”** oldalt ad, a felület **„Böngésző profil
-törlése”** gombjával töröld a profilt, és indíts új bejelentkezést.
-A böngésző a konténerben `--no-sandbox` kapcsolóval fut (a
-`no-new-privileges` miatt); a profil a `data/login-browser-profile`-ban
-tárolja a cookie-kat, ezért a `data/` mappát védd. Egyszerre egy login fut,
-a session 15 perc után lejár. A felületet ne tedd ki nyilvános internetre:
-használj `LIDL_UI_PASSWORD`-t vagy Tailscale-t.
 
 ## Ha lejár a token
 

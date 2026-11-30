@@ -41,10 +41,6 @@ vagy személyes adat).
 - **Webes felület** – áttekintés, kereshető nyugtalista (a tételek között is),
   nyugta-előnézet, PDF/JPG/JSON letöltés, **tételkereső Food / Non Food
   bontással és éves/havi összesítővel**, riportok, futásnapló, beállítások.
-- **Kísérleti böngészős bejelentkezés** – opcionális, alapból kikapcsolt
-  szerveroldali (noVNC) vagy helyi böngészőablakos Lidl-login. A lidl.hu-s
-  SSO miatt SMS/reCAPTCHA nélkül működhet, de a Lidl anti-bot védelme
-  blokkolhatja; az alapértelmezett út a manuális callback-beillesztés.
 - **Ütemezés + ntfy** – napi automatikus frissítés, értesítés sikerrel/hibával
   (például lejárt token esetén).
 - **Docker** – egy konténer, volume-on tárolt adatokkal; a token és a nyugták
@@ -54,7 +50,7 @@ vagy személyes adat).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\setup.ps1
-.\start_lidl.bat     # webes felület; itt indítható a böngészős bejelentkezés
+.\start_lidl.bat     # webes felület; itt indítható a manuális bejelentkezés
 .\lidl.cmd all       # letöltés + PDF + Excel + garancia
 ```
 
@@ -88,25 +84,31 @@ Lidl saját oldalán kerül felhasználásra. Az eszköz csak a visszakapott
 egyszeri kódot váltja tokenre, és a refresh tokent tárolja helyben
 (`data/token_HU.json`).
 
-A webes felületen a **Lidl fiók → Manuális bejelentkezés** az alapértelmezett
-út: a **lidl.hu**-ra bejelentkezés után a felület által adott Lidl Plus
-engedélyező URL-t ugyanabban a böngészőben megnyitva a callback URL-t kell
-beilleszteni (a **Beillesztés a vágólapról** gomb segít). Így nem kell a
-szerveroldali böngészőre támaszkodni, amit a Lidl anti-bot védelme
-blokkolhat.
+A webes felületen a **Lidl fiók → Manuális bejelentkezés** az út:
 
-A **kísérleti böngészős bejelentkezés** (szerveroldali noVNC vagy helyi
-böngészőablak) opcionális, alapból ki van kapcsolva; bekapcsolása külön
-Docker build argumentumot (`INSTALL_LIVE_LOGIN=1`) és `LIDL_LIVE_LOGIN=1`
-beállítást igényel. A generált jelszóhoz ott a **„Beillesztés a
-böngészőbe”** mező (Ctrl+V + Küldés) szolgál.
+1. Jelentkezz be a **lidl.hu**-ra e-mail/jelszóval vagy Google-fiókkal.
+2. Nyisd meg a **DevTools-t** (F12), a **Network** fület, kapcsold be a
+   **Preserve log** opciót, és szűrj a `callback` szóra.
+3. Másold ki a felület által adott **Lidl Plus engedélyező URL**-t, és
+   illeszd be **ugyanannak a lapnak a címsorába, ahol a DevTools nyitva
+   van**. (A „Megnyitás új lapon” gomb új lapot nyit, ahol nincs DevTools.)
+4. A callback URL a Network fülön jelenik meg egy `callback?code=…` sorban
+   (Status: canceled), akkor is, ha a böngésző nem mutat hibaoldalt.
+   Jobb klikk → **Copy** → **Copy link address** (magyarul: **Hivatkozás
+   címének másolása**), vagy a sor **Headers → Request URL** mezője.
+5. Illeszd be a **Callback URL vagy kód** mezőbe, és kattints a
+   **Bejelentkezés befejezése** gombra.
+
+![A callback kérés a DevTools Network fülén](lidl/web/static/login-network.png)
+
+A részletes, képernyőképes útmutató: **[HASZNALAT.md](HASZNALAT.md)**.
 
 A kézi beillesztés a **Lidl fiók** oldalon, illetve a CLI-ben is elérhető:
 
 - Windowson a `python -m lidl login` egy ideiglenes
   `com.lidlplus.app://` protokoll-kezelővel kapja el a callbacket.
-- Dockerben a `docker compose exec -it lidl python -m lidl login --manual`
-  a kézi út.
+- Dockerben a `docker compose exec -it lidl python -m lidl login --manual
+  --force` a kézi út (a `--force` a meglévő token miatt kell).
 
 A refresh token minden frissítésnél rotálódik. **Egyszerre csak egy példány
 használja ugyanazt a tokent** – különben a két példány elveheti egymásét.
