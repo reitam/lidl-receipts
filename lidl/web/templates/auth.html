@@ -129,8 +129,11 @@
   <div class="panel-head"><h2>Ha a felület nem elérhető</h2></div>
   <p class="hint" style="margin:0;">
     Konténerben a parancssori mód is működik:
-    <code>docker compose exec -it lidl python -m lidl login --manual</code>
-    – kiírja az URL-t, majd a beillesztett callback URL-lel fejezi be.
+    <code>docker compose exec -it lidl python -m lidl login --manual --force</code>
+    – kiírja az URL-t, majd a beillesztett callback URL-lel fejezi be. A
+    <code>--force</code> azért kell, mert már van mentett token. A CLI a natív
+    klienst használja, ezért SMS-t is kérhet; a webes manuális flow a
+    lidl.hu-s SSO miatt kényelmesebb.
   </p>
 </section>
 {% endblock %}

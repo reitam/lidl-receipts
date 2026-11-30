@@ -116,7 +116,7 @@ használja ugyanazt a tokent** – különben a két példány elveheti egymás�
 | Parancs | Mit csinál |
 |---|---|
 | `python -m lidl login` | Bejelentkezés (automatikus callback-elfogással, Windowson) |
-| `python -m lidl login --manual` | Callback URL kézi beillesztése |
+| `python -m lidl login --manual` | Callback URL kézi beillesztése (ha van token: `--force`) |
 | `python -m lidl login --force` | Új token kérése |
 | `python -m lidl fetch` | Nyugták letöltése (csak az újakat) |
 | `python -m lidl fetch --full` | Minden nyugta újraletöltése |

@@ -104,7 +104,8 @@ cd C:\Lidl
 ### Ha az automatikus elfogás nem működik
 
 - `.\lidl.cmd login --manual` – kézi mód: a callback URL-t a böngésző
-  címsorából kell bemásolni (a régi módszer).
+  címsorából kell bemásolni (a régi módszer). Ha már van mentett token,
+  add hozzá a `--force` kapcsolót is: `.\lidl.cmd login --manual --force`.
 - `.\lidl.cmd login --clean` – friss, ideiglenes Chrome/Edge profil.
 - `.\lidl.cmd login --no-browser` – nem nyit böngészőt; a kiírt URL-t a saját
   böngésződben nyisd meg (pl. ahol már be vagy jelentkezve a `lidl.hu`-ra).

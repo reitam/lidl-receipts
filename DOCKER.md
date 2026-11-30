@@ -71,8 +71,12 @@ A webes felületen a **Lidl fiók → Manuális bejelentkezés** az alapértelme
 Konténerből a parancssori mód is működik:
 
 ```bash
-docker compose exec -it lidl python -m lidl login --manual
+docker compose exec -it lidl python -m lidl login --manual --force
 ```
+
+A `--force` azért kell, mert a konténerben már van token. A CLI a natív
+Lidl Plus klienst használja, ezért SMS-t is kérhet; a webes manuális flow
+a lidl.hu-s SSO miatt kényelmesebb.
 
 A token a `data/token_HU.json` fájlba kerül, a volume-on marad.
 
