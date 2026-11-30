@@ -7,11 +7,6 @@ vásárlási nyugták** letöltésére, papír-hű PDF-ek készítésére és ke
 Excel/CSV archívum építésére – webes felülettel, ütemezett frissítéssel és
 Docker-támogatással.
 
-> **English:** an unofficial, self-hosted Lidl Plus e-receipt downloader and
-> archiver with paper-faithful PDF rendering, Excel/CSV indexes, a warranty
-> report, a built-in web UI, a scheduler, ntfy notifications and Docker
-> support. Hungarian Lidl receipts are the primary target.
-
 > **Nem hivatalos eszköz.** A Lidl nem biztosít nyilvános exportot; ez az
 > eszköz a Lidl Plus mobilapp által használt, közösség által feltárt API-t
 > utánozza. Csak a **saját** fiókod adatait éri el, és minden adat nálad
