@@ -28,7 +28,7 @@ Az első build 5–10 perc (Chromium + függőségek). Az image letöltési mér
 
 ```bash
 curl http://127.0.0.1:8765/health
-# {"status":"ok","version":"2.1.0","token":false,"receipts":0,"pdfs":0,...}
+# {"status":"ok","version":"2.2.0","token":false,"receipts":0,"pdfs":0,...}
 ```
 
 Ezután: http://127.0.0.1:8765/
@@ -46,26 +46,55 @@ Ezután: http://127.0.0.1:8765/
 | `LIDL_DATA_PATH` / `LIDL_OUTPUT_PATH` | A két perzisztens mappa. |
 | `LIDL_APP_VERSION` | Csak 401/426 hiba esetén kell kitölteni (a Lidl app verziója). |
 | `LIDL_UID` / `LIDL_GID` | A konténer és a fájlok tulajdonosa (alap: 1000). |
+| `LIDL_LIVE_LOGIN` | `1` (alap) = böngészős bejelentkezés be; `0` = kikapcsolva, csak manuális. |
 
 A jelszó csak környezeti változóból jön; nem kerül a `config.json`-ba.
 
 ## Első bejelentkezés
 
-1. Nyisd meg a felületet, majd a **Lidl fiók** menüpontot.
-2. **Bejelentkezés indítása** – a szerver generál egy authorize URL-t.
-3. Nyisd meg az URL-t a saját böngésződben (bármelyik gépen vagy telefonon).
-4. Jelentkezz be; a böngésző végül a `com.lidlplus.app://callback?...`
-   címre próbál menni (hibás oldal) – ez normális.
-5. Másold ki a **teljes URL-t** a címsorból, illeszd be a felületre, és
-   nyomd meg a **Bejelentkezés befejezése** gombot.
+A Docker image tartalmazza a böngészős bejelentkezéshez szükséges
+Xvfb + Chromium + noVNC stacket. A felületen a **Lidl fiók** oldalon:
 
-A token a `data/token_HU.json` fájlba kerül, a volume-on marad.
+1. Kattints a **Böngészős bejelentkezés indítása** gombra.
+2. A szerveren elindul egy Chromium; a képe a felületen jelenik meg
+   (noVNC). Fogadd el a sütiket, majd lépj be a **lidl.hu**-ra
+   e-mail/jelszóval vagy Google-fiókkal. Így a Lidl Plus kliensnél már nem
+   kér SMS-t/reCAPTCHA-t.
+3. Kattints a **Bejelentkeztem, tovább** gombra. Az app megnyitja a Lidl Plus
+   engedélyező URL-jét, elkapja a `com.lidlplus.app://callback` visszairányítást,
+   és elmenti a tokent a `data/token_HU.json`-ba.
+4. Siker esetén a böngészőablak bezárul; a felület visszavált.
 
-Ha a felület nem elérhető, konténerből is megy:
+A böngésző profilja a `data/login-browser-profile` mappában marad, így a
+lidl.hu-s session később is használható. Ha más fiókkal akarsz belépni,
+állítsd le a konténert, töröld ezt a mappát, és indítsd újra.
+
+Ha a böngészős mód nem elérhető (pl. `LIDL_LIVE_LOGIN=0`), a **Manuális
+bejelentkezés** szakaszban a callback URL-t kézzel is beillesztheted.
+Konténerből a parancssori mód is működik:
 
 ```bash
 docker compose exec -it lidl python -m lidl login --manual
 ```
+
+### A böngészős bejelentkezés részletei
+
+- A böngésző a konténerben, egy virtuális X kijelzőn fut; a VNC/WebSocket
+  csak a konténeren belül, localhoston figyel, a felület proxizza.
+- A noVNC oldalsávjában van **vágólap** panel: ha jelszókezelőből másolnál,
+  oda illeszd be, majd a böngészőben Ctrl+V-vel illeszd be.
+- A böngésző a konténerben `--no-sandbox` kapcsolóval fut, mert a konténer
+  `no-new-privileges` beállítása mellett a Chromium sandbox nem indul el.
+  Az izolációt a konténer és a LAN/Tailscale adja; a felületet ne tedd ki
+  nyilvános internetre.
+- A böngésző a `/data/login-browser-profile` profilban tárolja a Lidl/Google
+  cookie-kat; ez ugyanolyan érzékeny, mint a token. A `data/` mappát védd.
+- A felületet ne tedd ki nyilvános internetre: a böngészős login egy
+  konténerbeli böngészőt vezérel. Használj `LIDL_UI_PASSWORD`-t vagy
+  Tailscale-t.
+- Egyszerre egy bejelentkezés fut; a session 15 perc után lejár.
+
+A token a `data/token_HU.json` fájlba kerül, a volume-on marad.
 
 ## Ha lejár a token
 
@@ -78,9 +107,9 @@ Lidl-oldali változás). Ilyenkor:
 - a felület tetején megjelenik, hogy nincs érvényes token,
 - ntfy esetén jön a **„Lidl: bejelentkezés szükséges”** értesítés.
 
-Teendő: **Lidl fiók → Bejelentkezés indítása**, majd a fenti 5 lépés.
-A meglévő token ellenőrizhető a **Token ellenőrzése** gombbal is (frissíti,
-és ha nem megy, azonnal jelzi).
+Teendő: **Lidl fiók → Böngészős bejelentkezés indítása**, majd a fenti
+lépések. A meglévő token ellenőrizhető a **Token ellenőrzése** gombbal is
+(frissíti, és ha nem megy, azonnal jelzi).
 
 > **Fontos:** a refresh token minden frissítésnél **rotálódik** – a régi
 > azonnal érvénytelenné válik. Ezért **egyszerre csak egy példány**

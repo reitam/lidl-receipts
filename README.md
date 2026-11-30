@@ -41,6 +41,9 @@ vagy személyes adat).
 - **Webes felület** – áttekintés, kereshető nyugtalista (a tételek között is),
   nyugta-előnézet, PDF/JPG/JSON letöltés, **tételkereső Food / Non Food
   bontással és éves/havi összesítővel**, riportok, futásnapló, beállítások.
+- **Böngészős bejelentkezés** – a webes felületről indítható, szerveroldali
+  (noVNC) vagy helyi böngészőablakos Lidl-login; nem kell DevTools, callback
+  URL-t másolni. A lidl.hu-s SSO miatt SMS/reCAPTCHA nélkül működik.
 - **Ütemezés + ntfy** – napi automatikus frissítés, értesítés sikerrel/hibával
   (például lejárt token esetén).
 - **Docker** – egy konténer, volume-on tárolt adatokkal; a token és a nyugták
@@ -50,7 +53,7 @@ vagy személyes adat).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\setup.ps1
-.\lidl.cmd login     # bejelentkezés a böngészőben
+.\start_lidl.bat     # webes felület; itt indítható a böngészős bejelentkezés
 .\lidl.cmd all       # letöltés + PDF + Excel + garancia
 ```
 
@@ -84,10 +87,21 @@ Lidl saját oldalán kerül felhasználásra. Az eszköz csak a visszakapott
 egyszeri kódot váltja tokenre, és a refresh tokent tárolja helyben
 (`data/token_HU.json`).
 
-- Windowson a callback URL-t egy ideiglenes `com.lidlplus.app://`
-  protokoll-kezelő kapja el, így nem kell másolni.
-- Dockerben a felület **Lidl fiók** oldalán indítható a folyamat, és a
-  callback URL-t kell beilleszteni (a böngésző a hoston marad).
+A webes felületen a **Lidl fiók → Bejelentkezés böngészővel** az ajánlott út:
+a szerver (Docker) esetén a böngésző a szerveren fut, és a felületen
+keresztül vezérelhető (noVNC); helyi Windows/macOS appnál külön
+böngészőablak nyílik. Először a **lidl.hu**-ra kell belépni (e-mail/jelszó
+vagy Google), utána a **Bejelentkeztem, tovább** gombra az app elvégzi a
+Lidl Plus engedélyezést, és elkapja a callbacket. Nem kell DevTools,
+Network fül vagy URL-másolás.
+
+A kézi beillesztés (callback URL) fallbackként megmaradt a **Lidl fiók**
+oldalon, illetve a CLI-ben:
+
+- Windowson a `python -m lidl login` egy ideiglenes
+  `com.lidlplus.app://` protokoll-kezelővel kapja el a callbacket.
+- Dockerben a `docker compose exec -it lidl python -m lidl login --manual`
+  a kézi út.
 
 A refresh token minden frissítésnél rotálódik. **Egyszerre csak egy példány
 használja ugyanazt a tokent** – különben a két példány elveheti egymásét.

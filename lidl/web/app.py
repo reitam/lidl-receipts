@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 import re
 import urllib.parse
 import webbrowser
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import FastAPI, Form, Query, Request
+from fastapi import FastAPI, Form, Query, Request, WebSocket
 from fastapi.responses import (
     FileResponse,
     HTMLResponse,
@@ -30,6 +32,15 @@ from ..receipt import store_name as receipt_store_name
 from ..scheduler import Scheduler, next_run_at
 from ..warranty import export_warranty_excel, load_overrides, save_overrides
 from .data import ReceiptStore, format_amount
+from .live import (
+    LIVE_COOKIE,
+    LIVE_LOGIN_TTL,
+    NOVNC_DIR,
+    LiveError,
+    LiveLoginManager,
+    is_local_client,
+    novnc_web_page,
+)
 from .loginflow import LoginFlowStore
 from .security import SESSION_COOKIE, Auth
 
@@ -69,9 +80,35 @@ def create_app(
     auth: Auth,
     settings_loader=config.load_settings,
     flows: LoginFlowStore | None = None,
+    live_manager: LiveLoginManager | None = None,
 ) -> FastAPI:
-    app = FastAPI(title="Lidl nyugták", docs_url=None, redoc_url=None)
+    if flows is None:
+        flows = LoginFlowStore(TokenStore(config.token_path(store.country)))
+    live = live_manager or LiveLoginManager(
+        flows,
+        store.data_dir,
+        store.country,
+        store.language,
+    )
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI):
+        yield
+        live.shutdown()
+
+    app = FastAPI(
+        title="Lidl nyugták",
+        docs_url=None,
+        redoc_url=None,
+        lifespan=lifespan,
+    )
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+    if NOVNC_DIR.is_dir():
+        app.mount(
+            "/auth/live/novnc",
+            StaticFiles(directory=str(NOVNC_DIR)),
+            name="novnc",
+        )
 
     templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
     templates.env.filters["ft"] = format_amount
@@ -80,9 +117,6 @@ def create_app(
     templates.env.filters["ts"] = lambda value: (
         datetime.fromtimestamp(float(value)).strftime("%Y-%m-%d %H:%M") if value else ""
     )
-
-    if flows is None:
-        flows = LoginFlowStore(TokenStore(config.token_path(store.country)))
 
     static_mtimes = [
         int(path.stat().st_mtime)
@@ -143,6 +177,7 @@ def create_app(
         path = request.url.path
         public = (
             path.startswith("/static/")
+            or path.startswith("/auth/live/novnc/")
             or path in ("/health", "/login", "/favicon.ico")
         )
         if public or not auth.enabled:
@@ -202,21 +237,46 @@ def create_app(
         response.delete_cookie(SESSION_COOKIE)
         return response
 
-    # -- Lidl bejelentkezés (PKCE beillesztéssel) ----------------------
+    # -- Lidl bejelentkezés --------------------------------------------
+    def _capability_for(request: Request) -> dict:
+        capability = dict(live.capability())
+        host = request.client.host if request.client else None
+        if capability.get("mode") == "window" and not is_local_client(host):
+            capability["available"] = False
+            capability["reason"] = (
+                "A helyi böngészős mód csak ugyanarról a gépről működik; "
+                "használd a manuális bejelentkezést."
+            )
+        return capability
+
+    def _live_session(request: Request):
+        session = live.current()
+        if session is None or not session.matches(
+            request.cookies.get(LIVE_COOKIE)
+        ):
+            return None
+        return session
+
     @app.get("/auth", response_class=HTMLResponse)
     def auth_page(request: Request):
+        active_session = live.current_active()
         return page(
             request,
             "auth.html",
-            flow=flows.current(),
+            flow=None if active_session else flows.current(),
             token_exists=store.token_exists(),
             active="auth",
+            live=_capability_for(request),
+            live_session=(
+                active_session.snapshot() if active_session else None
+            ),
         )
 
     @app.post("/auth/start")
     def auth_start(request: Request, csrf: str = Form("")):
         if not auth.csrf_ok(csrf):
             return csrf_failed(request)
+        live.cancel_current()
         settings = settings_loader()
         flows.start(
             str(settings.get("country") or store.country),
@@ -228,6 +288,12 @@ def create_app(
     def auth_finish(request: Request, pasted: str = Form(""), csrf: str = Form("")):
         if not auth.csrf_ok(csrf):
             return csrf_failed(request)
+        if live.current_active():
+            return flash(
+                "/auth",
+                "Előbb fejezd be a böngészős bejelentkezést, vagy szakítsd meg.",
+                "err",
+            )
         try:
             flows.finish(pasted)
         except AuthError as exc:
@@ -238,6 +304,8 @@ def create_app(
                 flow=flows.current(),
                 token_exists=store.token_exists(),
                 active="auth",
+                live=_capability_for(request),
+                live_session=None,
                 error=str(exc),
                 pasted=pasted,
             )
@@ -247,8 +315,163 @@ def create_app(
     def auth_cancel(request: Request, csrf: str = Form("")):
         if not auth.csrf_ok(csrf):
             return csrf_failed(request)
+        live.cancel_current()
         flows.cancel()
         return RedirectResponse("/auth", status_code=303)
+
+    # -- böngészős (streamelt) bejelentkezés ----------------------------
+    @app.post("/auth/live/start")
+    def auth_live_start(request: Request, csrf: str = Form("")):
+        if not auth.csrf_ok(csrf):
+            return csrf_failed(request)
+        capability = _capability_for(request)
+        if not capability.get("available"):
+            return flash(
+                "/auth",
+                capability.get("reason")
+                or "A böngészős bejelentkezés nem elérhető.",
+                "err",
+            )
+        settings = settings_loader()
+        try:
+            session = live.start(
+                str(settings.get("country") or store.country),
+                str(settings.get("language") or "hu"),
+            )
+        except LiveError as exc:
+            return flash("/auth", str(exc), "err")
+        response = RedirectResponse("/auth/live", status_code=303)
+        response.set_cookie(
+            LIVE_COOKIE,
+            session.token,
+            max_age=LIVE_LOGIN_TTL,
+            httponly=True,
+            samesite="lax",
+            path="/auth/live",
+            secure=request.url.scheme == "https",
+        )
+        return response
+
+    @app.get("/auth/live", response_class=HTMLResponse)
+    def auth_live_page(request: Request):
+        session = _live_session(request)
+        if session is None:
+            return RedirectResponse("/auth", status_code=303)
+        vnc_page = novnc_web_page()
+        vnc_url = None
+        if session.mode == "novnc" and vnc_page:
+            vnc_url = (
+                f"/auth/live/novnc/{vnc_page}"
+                "?autoconnect=1&resize=scale&reconnect=0&path=%2Fauth%2Flive%2Fws"
+            )
+        return page(
+            request,
+            "auth_live.html",
+            active="auth",
+            live_session=session.snapshot(),
+            live_mode=session.mode,
+            vnc_url=vnc_url,
+        )
+
+    @app.get("/auth/live/status")
+    def auth_live_status(request: Request):
+        session = _live_session(request)
+        if session is None:
+            return JSONResponse(
+                {"status": "missing", "message": "Nincs aktív bejelentkezés."},
+                status_code=404,
+            )
+        return JSONResponse(session.snapshot())
+
+    @app.post("/auth/live/advance")
+    def auth_live_advance(request: Request, csrf: str = Form("")):
+        if not auth.csrf_ok(csrf):
+            return csrf_failed(request)
+        session = _live_session(request)
+        if session is not None:
+            live.advance(session.token)
+        return RedirectResponse("/auth/live", status_code=303)
+
+    @app.post("/auth/live/cancel")
+    def auth_live_cancel(request: Request, csrf: str = Form("")):
+        if not auth.csrf_ok(csrf):
+            return csrf_failed(request)
+        session = _live_session(request)
+        if session is not None:
+            live.cancel(session.token)
+        response = flash(
+            "/auth", "A böngészős bejelentkezés megszakítva.", "info"
+        )
+        response.delete_cookie(LIVE_COOKIE, path="/auth/live")
+        return response
+
+    @app.websocket("/auth/live/ws")
+    async def auth_live_ws(websocket: WebSocket):
+        if auth.enabled and not auth.valid(
+            websocket.cookies.get(SESSION_COOKIE)
+        ):
+            await websocket.close(code=4403)
+            return
+        port = live.websocket_port(websocket.cookies.get(LIVE_COOKIE))
+        if port is None:
+            await websocket.close(code=4404)
+            return
+
+        try:
+            from websockets.asyncio.client import connect as ws_connect
+        except ImportError:  # pragma: no cover - régebbi websockets
+            from websockets import connect as ws_connect
+
+        subprotocols = websocket.scope.get("subprotocols") or None
+        upstream_kwargs: dict = {"max_size": None}
+        if subprotocols:
+            upstream_kwargs["subprotocols"] = subprotocols
+        try:
+            upstream = await ws_connect(
+                f"ws://127.0.0.1:{port}/websockify",
+                **upstream_kwargs,
+            )
+        except Exception:
+            await websocket.close(code=1011)
+            return
+
+        await websocket.accept(
+            subprotocol=(subprotocols[0] if subprotocols else None)
+        )
+
+        async def client_to_upstream() -> None:
+            try:
+                async for data in websocket.iter_bytes():
+                    await upstream.send(data)
+            except Exception:
+                return
+
+        async def upstream_to_client() -> None:
+            try:
+                async for message in upstream:
+                    if isinstance(message, bytes):
+                        await websocket.send_bytes(message)
+                    else:
+                        await websocket.send_text(message)
+            except Exception:
+                return
+
+        tasks = [
+            asyncio.create_task(client_to_upstream()),
+            asyncio.create_task(upstream_to_client()),
+        ]
+        try:
+            _done, pending = await asyncio.wait(
+                tasks, return_when=asyncio.FIRST_COMPLETED
+            )
+            for task in pending:
+                task.cancel()
+            await asyncio.gather(*pending, return_exceptions=True)
+        finally:
+            try:
+                await upstream.close()
+            except Exception:
+                pass
 
     @app.post("/auth/check")
     def auth_check(request: Request, csrf: str = Form("")):

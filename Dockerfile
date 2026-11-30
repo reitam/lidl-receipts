@@ -25,6 +25,18 @@ RUN pip install --no-cache-dir -r requirements.txt \
  && python -m playwright install --with-deps chromium \
  && rm -rf /var/lib/apt/lists/*
 
+# Böngészős bejelentkezéshez: virtuális X display + VNC + noVNC.
+# Külön rétegben, hogy a Playwright/Chromium réteg cache-elhető maradjon.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      xvfb \
+      x11vnc \
+      novnc \
+      websockify \
+      openbox \
+      chromium \
+ && rm -rf /var/lib/apt/lists/*
+
 # A felhasználó és az adatmappák a kód ELŐTT készülnek, így a kódváltozás
 # nem invalidálja újra ezt a réteget. A Playwright a böngészőket
 # világ-olvasható (644/755) módban telepíti, ezért külön chmod nem kell.

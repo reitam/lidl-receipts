@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Böngészős bejelentkezés · Lidl nyugták{% endblock %}
+
+{% block content %}
+<h1>Böngészős bejelentkezés</h1>
+<p class="sub">
+  {% if live_mode == 'novnc' %}
+  A böngésző a szerveren fut; ezen a felületen keresztül vezérled.
+  {% else %}
+  A böngészőablak a gépen nyílt meg; a kliensböngésződ nem számít.
+  {% endif %}
+</p>
+
+<section class="panel" id="live-view" data-csrf="{{ csrf }}">
+  <div class="panel-head">
+    <h2>Állapot</h2>
+    <span id="live-badge" class="badge run">{{ live_session.label }}</span>
+  </div>
+  <p class="hint" id="live-message" style="margin:0 0 6px;">{{ live_session.message }}</p>
+  <p class="hint" id="live-expiry" style="margin:0 0 12px;">
+    Lejár: {{ live_session.expires_in // 60 }} perc
+  </p>
+
+  {% if live_mode == 'novnc' and vnc_url %}
+  <p class="hint" id="vnc-wait">Kapcsolódás a böngészőhöz…</p>
+  <div id="vnc-wrap" hidden>
+    <iframe
+      id="vnc-frame"
+      class="vnc-frame"
+      data-src="{{ vnc_url }}"
+      title="Lidl bejelentkező böngésző"
+      allow="clipboard-read; clipboard-write"
+    ></iframe>
+  </div>
+  {% else %}
+  <div class="flash info">
+    A böngészőablak megnyílt a gépen. Jelentkezz be a lidl.hu-ra, majd
+    kattints a <b>Bejelentkeztem, tovább</b> gombra.
+  </div>
+  {% endif %}
+
+  <div class="btn-row" style="margin-top:12px;">
+    <button
+      class="btn primary"
+      id="advance-btn"
+      type="button"
+      {% if not live_session.can_advance %}disabled{% endif %}
+    >Bejelentkeztem, tovább</button>
+    <form method="post" action="/auth/live/cancel" class="inline-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn danger" type="submit">Megszakítás</button>
+    </form>
+    <a class="btn" href="/auth">Vissza</a>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-head"><h2>Így működik</h2></div>
+  <ol style="padding-left:18px; font-size:.9rem; margin:0; color:var(--muted);">
+    <li>A böngészőben fogadd el a sütiket, majd görgess az e-mail/jelszó mezőig
+      (a Google/Apple gombok alatt), és lépj be. Így a Lidl Plus kliensnél már
+      nem kér SMS-t/reCAPTCHA-t.</li>
+    <li>Kattints a <b>Bejelentkeztem, tovább</b> gombra: az app megnyitja a Lidl Plus
+      engedélyező URL-jét, és elkapja a visszairányítást.</li>
+    <li>Siker esetén a token elmentődik; ez az ablak automatikusan bezárul.</li>
+  </ol>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const root = document.getElementById('live-view');
+  if (!root) return;
+  const csrf = root.dataset.csrf;
+  const badge = document.getElementById('live-badge');
+  const message = document.getElementById('live-message');
+  const expiry = document.getElementById('live-expiry');
+  const advance = document.getElementById('advance-btn');
+  const frame = document.getElementById('vnc-frame');
+  const wrap = document.getElementById('vnc-wrap');
+  const wait = document.getElementById('vnc-wait');
+  const terminal = new Set(['success', 'error', 'cancelled', 'expired']);
+  let connected = false;
+  let stopped = false;
+  let advancing = false;
+
+  const badgeClass = {
+    success: 'ok',
+    error: 'bad',
+    cancelled: 'muted',
+    expired: 'muted',
+  };
+
+  async function poll() {
+    if (stopped) return;
+    let data;
+    try {
+      const response = await fetch('/auth/live/status', { cache: 'no-store' });
+      if (!response.ok) { location.href = '/auth'; return; }
+      data = await response.json();
+    } catch (error) {
+      message.textContent = 'Kapcsolódási hiba; újrapróbálom…';
+      setTimeout(poll, 2000);
+      return;
+    }
+
+    badge.textContent = data.label || data.status;
+    badge.className = 'badge ' + (badgeClass[data.status] || 'run');
+    message.textContent = data.message || '';
+    if (typeof data.expires_in === 'number') {
+      expiry.textContent = 'Lejár: ' + Math.max(0, Math.floor(data.expires_in / 60)) + ' perc';
+    }
+    if (advance) {
+      advance.disabled = !data.can_advance || advancing;
+    }
+    if (frame && data.mode === 'novnc' && data.ready && !connected) {
+      frame.src = frame.dataset.src;
+      connected = true;
+      if (wait) wait.hidden = true;
+      if (wrap) wrap.hidden = false;
+    }
+    if (data.status === 'success') {
+      stopped = true;
+      setTimeout(() => { location.href = '/auth'; }, 1200);
+      return;
+    }
+    if (terminal.has(data.status)) {
+      stopped = true;
+      return;
+    }
+    setTimeout(poll, 1000);
+  }
+
+  advance?.addEventListener('click', async () => {
+    if (advancing) return;
+    advancing = true;
+    advance.disabled = true;
+    const form = new FormData();
+    form.append('csrf', csrf);
+    try {
+      await fetch('/auth/live/advance', { method: 'POST', body: form });
+    } catch (error) {
+      message.textContent = 'Nem sikerült elküldeni a kérést; próbáld újra.';
+      advancing = false;
+      advance.disabled = false;
+    }
+  });
+
+  poll();
+})();
+</script>
+{% endblock %}

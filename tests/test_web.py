@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import tempfile
 import time
@@ -20,7 +21,8 @@ from lidl.jobs import JobManager
 from lidl.web import app as web_app
 from lidl.web.app import create_app
 from lidl.web.data import ReceiptStore
-from lidl.web.loginflow import LoginFlowStore
+from lidl.web.live import LiveSession, live_capability
+from lidl.web.loginflow import LoginFlow, LoginFlowStore
 from lidl.web.security import Auth, SESSION_COOKIE
 
 from lidl.auth import AuthError, TokenStore
@@ -56,6 +58,67 @@ def receipt(
         "htmlPrintedReceipt": html,
         "codes": [],
     }
+
+
+class FakeLiveSession:
+    def __init__(self, token: str = "livetoken"):
+        self.token = token
+        self.status = "waiting_login"
+        self.message = "Jelentkezz be."
+        self.mode = "novnc"
+
+    def matches(self, token: str | None) -> bool:
+        return token == self.token
+
+    def snapshot(self) -> dict:
+        return {
+            "status": self.status,
+            "label": "Jelentkezz be a lidl.hu-ra",
+            "message": self.message,
+            "mode": "novnc",
+            "ready": True,
+            "can_advance": self.status == "waiting_login",
+            "expires_in": 900,
+        }
+
+
+class FakeLiveManager:
+    def __init__(self):
+        self.session = None
+        self.advanced = False
+        self.cancelled = False
+        self.capability_data = {
+            "available": True,
+            "mode": "novnc",
+            "reason": "",
+        }
+
+    def capability(self) -> dict:
+        return dict(self.capability_data)
+
+    def current(self):
+        return self.session
+
+    def current_active(self):
+        return self.session
+
+    def start(self, country=None, language=None):
+        self.session = FakeLiveSession()
+        return self.session
+
+    def advance(self, token):
+        self.advanced = True
+        return True
+
+    def cancel(self, token):
+        self.cancelled = True
+        return True
+
+    def websocket_port(self, token):
+        return None
+
+    def shutdown(self):
+        pass
 
 
 class WebTestCase(unittest.TestCase):
@@ -281,6 +344,81 @@ class WebTestCase(unittest.TestCase):
         )
         return TestClient(app), auth
 
+    def client_with_live(self, live) -> tuple["TestClient", Auth]:
+        auth = Auth("")
+        app = create_app(
+            self.store, self.manager, auth, lambda: self.settings, None, live
+        )
+        return TestClient(app), auth
+
+    def test_live_session_state_and_capability(self) -> None:
+        flow = LoginFlow(
+            state="state",
+            verifier="verifier",
+            country="HU",
+            language="hu",
+            url="https://example.invalid/authorize",
+            created_at=time.time(),
+        )
+        session = LiveSession(token="tok", flow=flow, mode="novnc")
+        session.ws_ready = True
+        session.set_status("waiting_login")
+        snapshot = session.snapshot()
+        self.assertTrue(snapshot["ready"])
+        self.assertTrue(snapshot["can_advance"])
+        self.assertTrue(session.matches("tok"))
+        self.assertFalse(session.matches("other"))
+        session.set_status("success", "kész")
+        snapshot = session.snapshot()
+        self.assertFalse(snapshot["can_advance"])
+        self.assertEqual(snapshot["label"], "Sikeres bejelentkezés")
+
+        with patch.dict(os.environ, {"LIDL_LIVE_LOGIN": "0"}):
+            capability = live_capability()
+            self.assertFalse(capability["available"])
+            self.assertIn("ki van kapcsolva", capability["reason"])
+
+    @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
+    def test_live_login_routes_with_fake_manager(self) -> None:
+        live = FakeLiveManager()
+        client, auth = self.client_with_live(live)
+        page = client.get("/auth")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Bejelentkezés böngészővel", page.text)
+
+        start = client.post(
+            "/auth/live/start",
+            data={"csrf": auth.csrf},
+            follow_redirects=False,
+        )
+        self.assertEqual(start.status_code, 303)
+        self.assertEqual(start.headers["location"], "/auth/live")
+        self.assertIn("lidl_live_login", start.headers.get("set-cookie", ""))
+
+        view = client.get("/auth/live")
+        self.assertEqual(view.status_code, 200)
+        self.assertIn("Bejelentkeztem, tovább", view.text)
+
+        status = client.get("/auth/live/status")
+        self.assertEqual(status.status_code, 200)
+        self.assertEqual(status.json()["status"], "waiting_login")
+
+        advance = client.post(
+            "/auth/live/advance",
+            data={"csrf": auth.csrf},
+            follow_redirects=False,
+        )
+        self.assertEqual(advance.status_code, 303)
+        self.assertTrue(live.advanced)
+
+        cancel = client.post(
+            "/auth/live/cancel",
+            data={"csrf": auth.csrf},
+            follow_redirects=False,
+        )
+        self.assertEqual(cancel.status_code, 303)
+        self.assertTrue(live.cancelled)
+
     @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
     def test_pages_render(self) -> None:
         client, _auth = self.client()
@@ -308,7 +446,7 @@ class WebTestCase(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, path)
         health = client.get("/health").json()
         self.assertEqual(health["receipts"], 3)
-        self.assertEqual(health["version"], "2.1.0")
+        self.assertEqual(health["version"], "2.2.0")
         self.assertIn("JPG letöltése", client.get("/receipts/T1").text)
         preview = client.get("/receipts/T1/preview")
         self.assertIn("BIZONYLAT MÁSOLAT", preview.text)

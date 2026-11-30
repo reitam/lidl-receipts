@@ -46,6 +46,27 @@ Ha kész, ezt írja ki: `Kész. Következő lépés: ...`
 
 ## 2. Bejelentkezés (egyszer, vagy ha lejár a token)
 
+### Böngészős bejelentkezés a webes felületen (ajánlott)
+
+1. Indítsd el a felületet (`.\start_lidl.bat`, vagy Dockerben a konténert),
+   majd nyisd meg a **Lidl fiók** oldalt.
+2. Kattints a **Böngészős bejelentkezés indítása** gombra.
+   - Helyi Windows/macOS appnál külön böngészőablak nyílik.
+   - Docker/szerver esetén a böngésző a szerveren fut, és a felületen
+     keresztül vezérelhető (noVNC).
+3. Fogadd el a sütiket, majd lépj be a **lidl.hu**-ra e-mail/jelszóval vagy
+   Google-fiókkal. Így a Lidl Plus kliensnél már nem kér SMS-t/reCAPTCHA-t.
+4. Kattints a **Bejelentkeztem, tovább** gombra. Az app megnyitja a Lidl Plus
+   engedélyező URL-jét, elkapja a `com.lidlplus.app://callback`
+   visszairányítást, és elmenti a tokent.
+5. Siker esetén a böngésző bezárul; a felület visszavált.
+
+Ha a böngészős mód nem elérhető (régi telepítés, `LIDL_LIVE_LOGIN=0`), a
+**Manuális bejelentkezés** szakaszt használd a Lidl fiók oldalon, vagy a
+lenti CLI-parancsot.
+
+### CLI-s bejelentkezés
+
 ```powershell
 cd C:\Lidl
 .\lidl.cmd login

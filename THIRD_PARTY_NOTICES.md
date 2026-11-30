@@ -20,8 +20,13 @@ A teljes licencszövegek a csomagokban, illetve azok forrásrepóiban találhat�
 
 A Docker image ezeken felül tartalmazza:
 
-- **Chromium** (Playwright) – BSD-3-Clause és további nyílt forráskódú
-  licencek; a részletes lista a Chromium forrásfájában található.
+- **Chromium** (Playwright és Debian csomag) – BSD-3-Clause és további nyílt
+  forráskódú licencek; a részletes lista a Chromium forrásfájában található.
+- **Xvfb** – MIT/X11 licenc.
+- **x11vnc** – GPL-2.0-or-later.
+- **noVNC** – MPL-2.0.
+- **websockify** – LGPL-3.0.
+- **openbox** – GPL-2.0-or-later.
 - **Liberation fonts** – SIL Open Font License 1.1.
 - **DejaVu fonts** – Bitstream Vera Fonts License.
 - Debian alapú rendszerkomponensek – a Debian licencei szerint.
