@@ -1,6 +1,6 @@
 name: Hibajelentés
 description: Nem várt viselkedés vagy hiba jelentése
-title: "[Bug] "
+title: "[Hiba] "
 labels: ["bug"]
 body:
   - type: markdown

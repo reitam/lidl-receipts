@@ -1,4 +1,4 @@
-# Lidl Plus e-nyugta archívum – webes felület + ütemezett frissítés
+# Lidl e-nyugta archívum – webes felület + ütemezett frissítés
 FROM python:3.14-slim
 
 ENV PYTHONUNBUFFERED=1 \
