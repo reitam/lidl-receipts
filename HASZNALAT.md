@@ -224,7 +224,10 @@ A felület:
   nyugta részletei, beágyazott előnézet, PDF/JPG/JSON letöltés.
 - **Tételek** – az összes nyugtatétel külön listában, részleges és
   ékezetfüggetlen kereséssel; a találatok Food / Non Food bontással,
-  éves vagy havi összesítővel, a keresett tételek összegével.
+  éves vagy havi összesítővel, a keresett tételek összegével. Keresés
+  nélkül a bontás ugyanaz, mint az Áttekintés éves összesítésénél: a
+  nyugta-végösszegekből indul, a Food / Non Food oszlopokat a tételek
+  arányában osztja el.
 - **Kimutatások** – jegyzék, garancia (aktív/lejárt, kereshető),
   Excel/CSV letöltéssel.
 - **Futások** – az utolsó 50 feladat naplóval.

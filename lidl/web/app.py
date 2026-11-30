@@ -427,7 +427,12 @@ def create_app(
     ):
         group = group if group in ("none", "year", "month") else "year"
         rows = store.search_items(q)
-        summary = store.item_summary(rows, group)
+        # Szűrés nélkül ugyanazt a nyugta-szintű bontást használjuk, mint az
+        # áttekintő, hogy a két nézet Food / Non Food számai egyezzenek.
+        if q.strip():
+            summary = store.item_summary(rows, group)
+        else:
+            summary = store.period_report(group)
         per_page = 100
         pages = max(1, math.ceil(len(rows) / per_page))
         page_number = max(1, min(page_number, pages))

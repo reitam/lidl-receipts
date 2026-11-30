@@ -221,6 +221,18 @@ class ReceiptStore:
                 result.append(row)
         return result
 
+    @staticmethod
+    def _period(moment: datetime | None, group: str) -> tuple[str, str]:
+        """Időszak-kulcs és felirat az éves/havi bontáshoz."""
+        if moment is None:
+            return "ismeretlen", "Ismeretlen dátum"
+        if group == "month":
+            return (
+                f"{moment.year}-{moment.month:02d}",
+                f"{moment.year}. {HONAPOK[moment.month - 1]}",
+            )
+        return str(moment.year), str(moment.year)
+
     def item_summary(self, rows: list[dict], group: str = "year") -> dict:
         """A találatok összesítője, opcionális éves/havi bontással."""
         food_total = sum(float(row["food_amount"] or 0) for row in rows)
@@ -241,15 +253,7 @@ class ReceiptStore:
 
         buckets: dict[str, dict] = {}
         for row in rows:
-            moment = row["date"]
-            if moment is None:
-                period, label = "ismeretlen", "Ismeretlen dátum"
-            elif group == "month":
-                period = f"{moment.year}-{moment.month:02d}"
-                label = f"{moment.year}. {HONAPOK[moment.month - 1]}"
-            else:
-                period = str(moment.year)
-                label = period
+            period, label = self._period(row["date"], group)
             bucket = buckets.setdefault(
                 period,
                 {
@@ -281,58 +285,125 @@ class ReceiptStore:
         )
         return summary
 
-    def item_category_totals_by_year(self) -> dict[int, tuple[float, float]]:
-        """A Food / Non Food nyers tételek összege évenként."""
-        totals: dict[int, list[float]] = {}
+    def period_report(self, group: str = "year") -> dict:
+        """Nyugta-szintű időszak-kimutatás a Food / Non Food bontással.
+
+        A végösszegek a nyugták összegéből jönnek (a tétel nélküli, pl.
+        BROKEN_HTML nyugták is számítanak), a Food / Non Food oszlopokat
+        pedig a tételek arányában osztjuk el, hogy a két oszlop összege
+        pontosan az Összeg legyen. Ezt használja az áttekintő és a Tételek
+        oldal éves/havi bontása is, így a két nézet ugyanazt mutatja.
+        """
+        keyed = group in ("year", "month")
+        buckets: dict[str, dict] = {}
+
+        def bucket_for(moment: datetime | None) -> dict:
+            if keyed:
+                period, label = self._period(moment, group)
+            else:
+                period, label = "osszes", "Összesen"
+            return buckets.setdefault(
+                period,
+                {
+                    "period": period,
+                    "label": label,
+                    "amount": 0.0,
+                    "food": 0.0,
+                    "non_food": 0.0,
+                    "food_raw": 0.0,
+                    "non_food_raw": 0.0,
+                    "lines": 0,
+                    "receipts": 0,
+                },
+            )
+
+        for receipt in self.receipts:
+            moment = receipt_datetime(receipt)
+            if keyed and moment is None:
+                continue
+            bucket = bucket_for(moment)
+            bucket["receipts"] += 1
+            bucket["amount"] += receipt_total(receipt)
+
         for row in self.item_rows():
             moment = row["date"]
-            if moment is None:
+            if keyed and moment is None:
                 continue
-            bucket = totals.setdefault(moment.year, [0.0, 0.0])
+            bucket = bucket_for(moment)
+            amount = float(row["line_total"] or 0)
+            bucket["lines"] += 1
             if row["category"] == NON_FOOD:
-                bucket[1] += float(row["line_total"] or 0)
+                bucket["non_food_raw"] += amount
             else:
-                bucket[0] += float(row["line_total"] or 0)
+                bucket["food_raw"] += amount
+
+        # A Food / Non Food bontást a tételek arányában osztjuk el a nyugta
+        # végösszegére, így a két oszlop összege pontosan az Összeg.
+        for bucket in buckets.values():
+            total_int = round(bucket["amount"])
+            food_weight = max(bucket["food_raw"], 0.0)
+            non_food_weight = max(bucket["non_food_raw"], 0.0)
+            weight_total = food_weight + non_food_weight
+            if weight_total > 0:
+                food_int = round(total_int * food_weight / weight_total)
+                food_int = max(0, min(total_int, food_int))
+            else:
+                food_int = total_int
+            bucket["food"] = food_int
+            bucket["non_food"] = total_int - food_int
+
+        ordered = sorted(
+            buckets.values(),
+            key=lambda bucket: (
+                bucket["period"] in ("ismeretlen", "osszes"),
+                bucket["period"],
+            ),
+            reverse=True,
+        )
+        total = sum(bucket["amount"] for bucket in ordered)
+        receipts_count = sum(bucket["receipts"] for bucket in ordered)
         return {
-            year: (values[0], values[1])
-            for year, values in totals.items()
+            "total": total,
+            "food": sum(bucket["food"] for bucket in ordered),
+            "non_food": sum(bucket["non_food"] for bucket in ordered),
+            "lines": sum(bucket["lines"] for bucket in ordered),
+            "receipts": receipts_count,
+            "average": total / receipts_count if receipts_count else 0.0,
+            "buckets": ordered,
         }
 
     # -- statisztika ---------------------------------------------------
     def stats(self, food_split: bool = True) -> dict:
         receipts = self.receipts
         dated = [receipt_datetime(item) for item in receipts if receipt_datetime(item)]
-        yearly: dict[int, dict] = {}
-        for receipt in receipts:
-            moment = receipt_datetime(receipt)
-            if not moment:
-                continue
-            bucket = yearly.setdefault(moment.year, {"year": moment.year, "count": 0, "total": 0.0})
-            bucket["count"] += 1
-            bucket["total"] += receipt_total(receipt)
-        # A Food / Non Food bontást a tételek arányában osztjuk el a nyugta
-        # végösszegére, így a két oszlop összege pontosan a régi Összeg.
+        yearly: list[dict] = []
         if food_split:
-            category_totals = self.item_category_totals_by_year()
-            for bucket in yearly.values():
-                food_raw, non_food_raw = category_totals.get(
-                    bucket["year"], (0.0, 0.0)
+            for bucket in self.period_report("year")["buckets"]:
+                if bucket["period"] == "ismeretlen":
+                    continue
+                yearly.append(
+                    {
+                        "year": int(bucket["period"]),
+                        "count": bucket["receipts"],
+                        "total": bucket["amount"],
+                        "food": bucket["food"],
+                        "non_food": bucket["non_food"],
+                    }
                 )
-                total_int = round(bucket["total"])
-                food_weight = max(food_raw, 0.0)
-                non_food_weight = max(non_food_raw, 0.0)
-                weight_total = food_weight + non_food_weight
-                if weight_total > 0:
-                    food_int = round(total_int * food_weight / weight_total)
-                    food_int = max(0, min(total_int, food_int))
-                else:
-                    food_int = total_int
-                bucket["food"] = food_int
-                bucket["non_food"] = total_int - food_int
         else:
-            for bucket in yearly.values():
-                bucket["food"] = 0
-                bucket["non_food"] = 0
+            # A healthcheck ne építse fel a tételindexet.
+            totals: dict[int, dict] = {}
+            for receipt in receipts:
+                moment = receipt_datetime(receipt)
+                if not moment:
+                    continue
+                bucket = totals.setdefault(
+                    moment.year,
+                    {"year": moment.year, "count": 0, "total": 0.0, "food": 0, "non_food": 0},
+                )
+                bucket["count"] += 1
+                bucket["total"] += receipt_total(receipt)
+            yearly = sorted(totals.values(), key=lambda row: row["year"], reverse=True)
 
         files = list(self.receipts_dir.glob("*.json"))
         pdfs = list(self.output_dir.glob("*/*.pdf")) if self.output_dir.is_dir() else []
@@ -344,7 +415,7 @@ class ReceiptStore:
             "total": round(sum(receipt_total(item) for item in receipts), 2),
             "pdfs": len(pdfs),
             "last_fetch": max((path.stat().st_mtime for path in files), default=0.0),
-            "yearly": sorted(yearly.values(), key=lambda row: row["year"], reverse=True),
+            "yearly": yearly,
         }
 
     def new_receipts_since(self, timestamp: float) -> tuple[int, float]:

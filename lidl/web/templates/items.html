@@ -46,7 +46,7 @@
   <div class="card stat">
     <span>Összesen</span>
     <strong>{{ summary.total|ft }}</strong>
-    <small>a szűrt tételek összege</small>
+    <small>{% if q %}a szűrt tételek összege{% else %}nyugta-végösszegek{% endif %}</small>
   </div>
 </div>
 
@@ -149,8 +149,10 @@
 </section>
 
 <p class="hint" style="margin-top:12px;">
-  A keresés részleges és ékezetfüggetlen. Az összeg a találó nyugtasorok
-  összege; a kosár-szintű kedvezmények nincsenek felosztva a tételekre.
+  Keresés nélkül a bontás a nyugták végösszegéből indul, és a Food / Non Food
+  oszlopokat a tételek arányában osztjuk el – ugyanaz a logika, mint az
+  Áttekintés éves összesítésénél. Keresésnél a találó nyugtasorok nyers
+  összege látszik, a kosár-szintű kedvezmények felosztása nélkül.
   A Food / Non Food besorolás kulcsszavas, hozzávetőleges; a két oszlop
   összege minden sorban az Összeg.
 </p>

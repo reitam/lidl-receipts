@@ -104,6 +104,65 @@ class WebTestCase(unittest.TestCase):
         for row in stats["yearly"]:
             self.assertEqual(row["food"] + row["non_food"], round(row["total"]))
 
+    def test_period_report_matches_yearly_stats(self) -> None:
+        report = self.store.period_report("year")
+        yearly = {row["year"]: row for row in self.store.stats()["yearly"]}
+        self.assertEqual(len(report["buckets"]), len(yearly))
+        for bucket in report["buckets"]:
+            row = yearly[int(bucket["period"])]
+            self.assertEqual(bucket["receipts"], row["count"])
+            self.assertAlmostEqual(bucket["amount"], row["total"])
+            self.assertEqual(bucket["food"], row["food"])
+            self.assertEqual(bucket["non_food"], row["non_food"])
+
+        # A havi bontás ugyanazokat a nyugta-végösszegeket adja.
+        months = self.store.period_report("month")
+        per_year: dict[str, float] = {}
+        for bucket in months["buckets"]:
+            per_year[bucket["period"][:4]] = (
+                per_year.get(bucket["period"][:4], 0.0) + bucket["amount"]
+            )
+        for bucket in report["buckets"]:
+            self.assertAlmostEqual(
+                per_year[bucket["period"]], bucket["amount"]
+            )
+
+    def test_period_report_counts_receipts_without_items(self) -> None:
+        # A BROKEN_HTML nyugtán nincs tétel, de a végösszege számít.
+        broken = {
+            "id": "BROKEN1",
+            "date": "2024-12-31T10:00:00",
+            "totalAmount": 5000.0,
+            "ticketType": "BROKEN_HTML",
+            "store": {"id": "HU0189", "name": "Tatabánya, Szent Borbála utca"},
+        }
+        path = self.data_dir / "receipts" / "HU" / "BROKEN1.json"
+        path.write_text(json.dumps(broken, ensure_ascii=False), encoding="utf-8")
+        self.store.refresh()
+
+        status = self.store.stats(food_split=False)
+        self.assertEqual(status["receipts"], 4)
+
+        report = self.store.period_report("year")
+        bucket = next(
+            item for item in report["buckets"] if item["period"] == "2024"
+        )
+        self.assertEqual(bucket["receipts"], 3)
+        self.assertEqual(bucket["lines"], 3)
+        self.assertAlmostEqual(bucket["amount"], 32488.0)
+        self.assertEqual(bucket["food"] + bucket["non_food"], round(bucket["amount"]))
+        self.assertEqual(report["receipts"], 4)
+
+    def test_period_report_allocates_line_totals_proportionally(self) -> None:
+        # 2024: 19 489 + 7 999 Ft nyugta, 11 111 Ft Non Food és 1 878 Ft Food tétel.
+        report = self.store.period_report("year")
+        bucket = next(
+            item for item in report["buckets"] if item["period"] == "2024"
+        )
+        expected_food = round(27488 * 1878 / 12989)
+        self.assertEqual(bucket["food"], expected_food)
+        self.assertEqual(bucket["non_food"], 27488 - expected_food)
+
     def test_search_is_accent_insensitive_and_searches_items(self) -> None:
         self.assertEqual(len(self.store.search("tatabanya")), 2)
         self.assertEqual([item["id"] for item in self.store.search("sarokc")], ["T1"])
