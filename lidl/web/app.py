@@ -436,6 +436,19 @@ def create_app(
         response.delete_cookie(LIVE_COOKIE, path="/auth/live")
         return response
 
+    @app.post("/auth/live/reset")
+    def auth_live_reset(request: Request, csrf: str = Form("")):
+        if not auth.csrf_ok(csrf):
+            return csrf_failed(request)
+        live.reset_profile()
+        response = flash(
+            "/auth",
+            "A böngésző profilja törölve. Indíts új bejelentkezést.",
+            "info",
+        )
+        response.delete_cookie(LIVE_COOKIE, path="/auth/live")
+        return response
+
     @app.websocket("/auth/live/ws")
     async def auth_live_ws(websocket: WebSocket):
         if auth.enabled and not auth.valid(

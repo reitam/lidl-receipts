@@ -68,6 +68,10 @@ Ha a böngészős mód nem elérhető (régi telepítés, `LIDL_LIVE_LOGIN=0`), 
 **Manuális bejelentkezés** szakaszt használd a Lidl fiók oldalon, vagy a
 lenti CLI-parancsot.
 
+Ha a Lidl **„Access Denied”** oldalt ad (Akamai-blokk), a böngészős
+bejelentkezés oldalon a **„Profil törlése”** gombbal töröld a böngésző
+profilját, majd indíts új bejelentkezést.
+
 ### CLI-s bejelentkezés
 
 ```powershell

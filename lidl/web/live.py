@@ -163,6 +163,20 @@ def _wait_file(path: Path, timeout: float = 10.0) -> bool:
     return False
 
 
+def _akamai_blocked(page) -> bool:
+    """A Lidl Akamai WAF „Access Denied” oldala."""
+    try:
+        url = str(getattr(page, "url", "") or "")
+        if "errors.edgesuite.net" in url:
+            return True
+        title = str(page.title() or "")
+        if "access denied" in title.casefold():
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def _terminate(process: subprocess.Popen | None) -> None:
     if process is None or process.poll() is not None:
         return
@@ -355,6 +369,18 @@ class LiveLoginManager:
         if session and session.status in ACTIVE_STATUSES:
             self.cancel(session.token)
 
+    def reset_profile(self) -> None:
+        """Leállítja az aktív sessiont és törli a böngésző profilját."""
+        with self._lock:
+            session = self._session
+        if session is not None:
+            session.stop_event.set()
+            if session.thread and session.thread.is_alive():
+                session.thread.join(timeout=10)
+            for process in list(session.processes):
+                _terminate(process)
+        shutil.rmtree(self.data_dir / PROFILE_DIRNAME, ignore_errors=True)
+
     def websocket_port(self, token: str | None) -> int | None:
         session = self._valid_session(token)
         if session is None or session.mode != "novnc" or not session.ws_ready:
@@ -427,7 +453,17 @@ class LiveLoginManager:
             except Exception as exc:  # a felhasználó kézzel is navigálhat
                 log.warning("A lidl.hu megnyitása nem sikerült: %s", exc)
 
+            if _akamai_blocked(page):
+                session.set_status(
+                    "error",
+                    "A Lidl átmenetileg blokkolta a böngészőt (Access Denied). "
+                    "Nyisd le a „Profil törlése” részt, töröld a böngésző "
+                    "profilját, és indíts új bejelentkezést.",
+                )
+                return
+
             advanced = False
+            last_block_check = 0.0
             while not session.stop_event.is_set():
                 if session.created_at + LIVE_LOGIN_TTL <= time.time():
                     session.set_status("expired", "Lejárt a bejelentkezési idő.")
@@ -445,6 +481,16 @@ class LiveLoginManager:
                     session.set_status("error", "A böngészőablak bezáródott.")
                     break
                 self._drain_inputs(session, context)
+                if time.time() - last_block_check > 2:
+                    last_block_check = time.time()
+                    if _akamai_blocked(page):
+                        session.set_status(
+                            "error",
+                            "A Lidl átmenetileg blokkolta a böngészőt "
+                            "(Access Denied). Töröld a böngésző profilját, "
+                            "és indíts új bejelentkezést.",
+                        )
+                        break
                 if captured:
                     self._finish(session, captured[0])
                     break
@@ -539,14 +585,14 @@ class LiveLoginManager:
                 if Path(candidate).is_file():
                     return candidate
         else:
-            # Linuxon a rendszer Chromiumja a „Chrome for Testing” infobar
-            # nélkül fut, ezért előnyben részesítjük a Playwright builddel
-            # szemben.
+            # Linuxon a Google Chrome stable a legjobb (a Lidl Akamai védelme
+            # a Chromium/„Chrome for Testing” ujjlenyomatot könnyebben
+            # blokkolja); ha nincs, a Chromium is megfelel.
             for name in (
+                "google-chrome-stable",
+                "google-chrome",
                 "chromium",
                 "chromium-browser",
-                "google-chrome",
-                "google-chrome-stable",
             ):
                 found = _which(name)
                 if found:
@@ -558,10 +604,10 @@ class LiveLoginManager:
         except Exception:
             pass
         for name in (
+            "google-chrome-stable",
+            "google-chrome",
             "chromium",
             "chromium-browser",
-            "google-chrome",
-            "google-chrome-stable",
         ):
             found = _which(name)
             if found:

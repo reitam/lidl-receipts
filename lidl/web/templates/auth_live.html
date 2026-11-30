@@ -76,6 +76,23 @@
     </div>
     <p class="hint" id="send-status" style="margin:6px 0 0;"></p>
   </div>
+
+  <details style="margin-top:12px;">
+    <summary>Ha „Access Denied” hibát kapsz</summary>
+    <p class="hint" style="margin:8px 0;">
+      A Lidl Akamai-védelme néha blokkolja a szerveroldali böngészőt. Ilyenkor
+      töröld a böngésző profilját (a Lidl/Google cookie-kat), és indíts új
+      bejelentkezést. Ezután újra be kell lépni a lidl.hu-ra.
+    </p>
+    <form
+      method="post"
+      action="/auth/live/reset"
+      onsubmit="return confirm('Törlöd a böngésző profilját? Ezután újra be kell jelentkezned a lidl.hu-ra.');"
+    >
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn danger" type="submit">Böngésző profil törlése</button>
+    </form>
+  </details>
 </section>
 
 <section class="panel">

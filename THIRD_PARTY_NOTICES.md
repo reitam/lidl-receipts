@@ -22,6 +22,10 @@ A Docker image ezeken felül tartalmazza:
 
 - **Chromium** (Playwright és Debian csomag) – BSD-3-Clause és további nyílt
   forráskódú licencek; a részletes lista a Chromium forrásfájában található.
+- **Google Chrome stable** (opcionális, a Docker build a Google-től tölti le a
+  böngészős bejelentkezéshez) – a Google Chrome Felhasználási Feltételei
+  szerint; a repó nem tartalmazza a binárist, és `INSTALL_GOOGLE_CHROME=0`
+  build argumentummal kihagyható.
 - **Xvfb** – MIT/X11 licenc.
 - **x11vnc** – GPL-2.0-or-later.
 - **noVNC** – MPL-2.0.

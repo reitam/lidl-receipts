@@ -88,6 +88,14 @@ docker compose exec -it lidl python -m lidl login --manual
   kapcsolóval a küldés után rögtön le is nyomja az Entert.
 - A noVNC oldalsávjában külön vágólap panel is van, de a fenti mező
   egyszerűbb és megbízhatóbb.
+- A böngészős bejelentkezéshez a Docker image a **Google Chrome stable**
+  böngészőt használja (a Debian Chromiumnál jobban átmegy a Lidl Akamai
+  védelmén); a build a Google-től tölti le. Ha nem kell,
+  `INSTALL_GOOGLE_CHROME=0` build argumentummal kihagyható, ilyenkor a
+  Chromiumra esik vissza.
+- Ha a Lidl „Access Denied” oldalt ad (Akamai-blokk), a felület
+  **„Böngésző profil törlése”** gombjával töröld a profilt, és indíts új
+  bejelentkezést. Ezután újra be kell lépni a lidl.hu-ra.
 - A böngésző a konténerben `--no-sandbox` kapcsolóval fut, mert a konténer
   `no-new-privileges` beállítása mellett a Chromium sandbox nem indul el.
   Az izolációt a konténer és a LAN/Tailscale adja; a felületet ne tedd ki

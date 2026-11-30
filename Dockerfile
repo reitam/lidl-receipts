@@ -26,7 +26,10 @@ RUN pip install --no-cache-dir -r requirements.txt \
  && rm -rf /var/lib/apt/lists/*
 
 # Böngészős bejelentkezéshez: virtuális X display + VNC + noVNC.
-# Külön rétegben, hogy a Playwright/Chromium réteg cache-elhető maradjon.
+# A Google Chrome stable kerül előnybe a Debian Chromiummal szemben, mert a
+# Lidl Akamai védelme a Chromium ujjlenyomatát könnyebben blokkolja.
+# Az INSTALL_GOOGLE_CHROME=0 build argumentummal kihagyható (csak Chromium).
+ARG INSTALL_GOOGLE_CHROME=1
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       xvfb \
@@ -35,6 +38,13 @@ RUN apt-get update \
       websockify \
       openbox \
       chromium \
+      wget \
+ && if [ "$INSTALL_GOOGLE_CHROME" = "1" ]; then \
+      wget -q -O /tmp/google-chrome.deb \
+        https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb \
+      && (dpkg -i /tmp/google-chrome.deb || apt-get -f install -y) \
+      && rm -f /tmp/google-chrome.deb; \
+    fi \
  && rm -rf /var/lib/apt/lists/*
 
 # A felhasználó és az adatmappák a kód ELŐTT készülnek, így a kódváltozás

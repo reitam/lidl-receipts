@@ -122,6 +122,9 @@ class FakeLiveManager:
     def websocket_port(self, token):
         return None
 
+    def reset_profile(self):
+        self.session = None
+
     def shutdown(self):
         pass
 
