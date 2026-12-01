@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% set status_labels = {'running': 'Fut', 'done': 'Kész', 'error': 'Hiba', 'stopped': 'Leállítva'} %}
 {% set descriptions = {
-  'all': 'Letöltés, PDF-render, jegyzék és garancia egyben.',
-  'fetch': 'Új nyugták letöltése; a PDF-jeik is elkészülnek.',
+  'all': 'Letöltés, minden hiányzó PDF, jegyzék és garancia egyben.',
+  'fetch': 'Új nyugták letöltése; PDF, jegyzék és garancia frissül.',
   'render': 'A hiányzó PDF-eket készíti el.',
   'export': 'Excel/CSV jegyzék a nyugtákról és tételekről.',
   'warranty': '3 éves műszaki/szerszám garancia kimutatás.',

@@ -166,8 +166,13 @@ Ez három dolgot csinál:
 3. **export** – elkészíti az Excel/CSV jegyzéket.
 
 A napi delta letöltés (`.\lidl.cmd fetch`, illetve a felületen az „Új nyugták
-letöltése”) is elkészíti az új nyugták PDF-jeit; ha csak a JSON kell, tedd
-mellé a `--no-render` kapcsolót.
+letöltése”) is **teljes szinkron**: az új nyugták PDF-je, a jegyzék
+(Excel/CSV) és a garancia kimutatás is frissül. Ha csak a nyers JSON kell,
+tedd mellé a `--json-only` kapcsolót.
+
+> A garancia **táblázat** a felületen mindig a friss nyugtákból számol, a
+> `muszaki_garancia_HU.xlsx` viszont generált fájl: a fenti szinkron, illetve
+> a „Garancia kimutatás” művelet írja újra.
 
 A letöltés nyugtánként egy kérést indít, ezért 100 nyugta kb. 1–2 perc. A
 végén összefoglalót ír ki (letöltve / kihagyva / hibák).
@@ -352,8 +357,8 @@ Ha valamit mégis újra akarsz tölteni, illetve újrarenderelni:
 |---|---|
 | `.\lidl.cmd login` | Bejelentkezés böngészőben |
 | `.\lidl.cmd login --force` | Új token kérése (lejárt token esetén) |
-| `.\lidl.cmd fetch` | Nyugták letöltése (csak az újakat) + a PDF-jeik |
-| `.\lidl.cmd fetch --no-render` | Csak a JSON töltődjön le, PDF nélkül |
+| `.\lidl.cmd fetch` | Delta szinkron: új nyugták + PDF + jegyzék + garancia |
+| `.\lidl.cmd fetch --json-only` | Csak a JSON töltődjön le, származtatott fájlok nélkül |
 | `.\lidl.cmd fetch --limit 3` | Csak az első 3 nyugta (teszthez) |
 | `.\lidl.cmd render` | PDF-ek elkészítése a hiányzókból |
 | `.\lidl.cmd render --format both` | PDF és JPG is |

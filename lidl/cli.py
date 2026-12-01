@@ -153,6 +153,13 @@ def _render_receipts_by_id(
     return stats
 
 
+def refresh_derived(args: argparse.Namespace) -> None:
+    """A nyugtákból származó fájlok: Excel/CSV jegyzék és garancia kimutatás."""
+    print()
+    cmd_export(args)
+    cmd_warranty(args)
+
+
 def cmd_fetch(args: argparse.Namespace) -> int:
     try:
         stats = _fetch_once(args)
@@ -175,9 +182,10 @@ def cmd_fetch(args: argparse.Namespace) -> int:
         for ticket_id, error in stats["errors"][:10]:
             print(f"  - {ticket_id}: {error}")
     new_ids = stats.get("new_ids") or []
-    if new_ids and not getattr(args, "no_render", False):
+    if new_ids and not getattr(args, "json_only", False):
         print(f"\nPDF renderelése {len(new_ids)} új nyugtához...")
         _render_receipts_by_id(new_ids, args.country, quality=getattr(args, "quality", 90))
+        refresh_derived(args)
     try:
         snapshot = refresh_points_snapshot(args.country)
     except (AuthError, ApiError) as exc:
@@ -256,7 +264,14 @@ def cmd_warranty(args: argparse.Namespace) -> int:
 
 def cmd_all(args: argparse.Namespace) -> int:
     require_login(args.country)
-    fetch_code = cmd_fetch(args)
+    # A fetch itt csak a JSON-t töltse le: a render/export/garancia külön lépés,
+    # így nem generálódnak kétszer.
+    previous = getattr(args, "json_only", False)
+    args.json_only = True
+    try:
+        fetch_code = cmd_fetch(args)
+    finally:
+        args.json_only = previous
     if fetch_code:
         return fetch_code
     render_code = cmd_render(args)
@@ -461,9 +476,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="Lejárt token esetén ne indítson automatikus bejelentkezést",
     )
     fetch.add_argument(
-        "--no-render",
+        "--json-only",
         action="store_true",
-        help="Ne készítse el az új nyugták PDF-jeit (csak a JSON töltődjön le)",
+        help="Csak a JSON-t töltse le (ne készüljön PDF, jegyzék és garancia)",
     )
     fetch.set_defaults(func=cmd_fetch)
 
