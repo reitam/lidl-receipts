@@ -25,7 +25,7 @@ MAX_HISTORY = 50
 
 ACTIONS: dict[str, dict] = {
     "fetch": {
-        "label": "Új nyugták letöltése",
+        "label": "Napi szinkron",
         "args": ["fetch", "--no-auto-login"],
     },
     "fetch-full": {

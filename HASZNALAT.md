@@ -329,14 +329,19 @@ a `http://<szerver>:8765/` címen, az adatok volume-on. Részletek:
 
 ## 5. Későbbi frissítés
 
-A Lidl fiókodban idővel új nyugták jelennek meg. Elég ugyanezt futtatni:
+A Lidl fiókodban idővel új nyugták jelennek meg. A napi frissítéshez elég a
+delta szinkron:
 
 ```powershell
-.\lidl.cmd all
+.\lidl.cmd fetch
 ```
 
-Csak az új nyugtákat tölti le, a meglévő PDF-eket nem készíti újra. A
-`warranty` lépés a műszaki/szerszám garancia kimutatást is frissíti.
+Ez letölti az új nyugtákat, elkészíti a PDF-jeiket, és frissíti a jegyzéket
+(Excel/CSV) meg a garancia kimutatást is. A meglévő PDF-ekhez nem nyúl.
+
+A **teljes** végigfutás (`.\lidl.cmd all`) csak az első feltöltéshez, illetve
+akkor kell, ha valamiért hiányoznak PDF-ek (ilyenkor minden hiányzót pótol,
+majd jegyzéket és garanciát is generál).
 
 > Ha a `muszaki_garancia_HU.xlsx` vagy a `nyugtak_index_HU.xlsx` nyitva van
 > Excelben, a tool `_ÉÉÉÉHHNN_ÓÓPPMM` utótaggal menti a frissített verziót.

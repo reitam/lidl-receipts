@@ -76,7 +76,7 @@ class TickTests(unittest.TestCase):
         scheduler = self.make()
         job = scheduler.tick(now=datetime(2026, 11, 28, 19, 5))
         self.assertIsNotNone(job)
-        self.assertEqual(self.manager.calls, [("all", "schedule")])
+        self.assertEqual(self.manager.calls, [("fetch", "schedule")])
         self.assertIsNone(scheduler.tick(now=datetime(2026, 11, 28, 19, 10)))
         self.assertEqual(len(self.manager.calls), 1)
         self.assertTrue(self.state_file.is_file())

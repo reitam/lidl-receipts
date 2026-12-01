@@ -138,7 +138,7 @@ class Scheduler(threading.Thread):
         target_date = target.date().isoformat()
         if self._last_run == target_date:
             return None
-        job, _error = self.manager.start("all", source="schedule")
+        job, _error = self.manager.start("fetch", source="schedule")
         if job is None:
             # Foglalt a folyamat; a következő körben újra próbáljuk.
             return None
