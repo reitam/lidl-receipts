@@ -38,6 +38,31 @@
     </form>
   </div>
 
+  <div class="card">
+    <h2>🪙 Lidl Pontok</h2>
+    {% if points %}
+    <p class="hint" style="font-size:.88rem;">
+      {{ points.balance|num }} pont{% if points.expiry and points.expiry.months %} ·
+      legközelebb lejár {{ points.expiry.months[0].expiry }}
+      ({{ points.expiry.months[0].points|num }} pont){% endif %}
+    </p>
+    <div class="btn-row" style="margin-top:10px;">
+      <a class="btn primary" href="/reports/points">Részletek</a>
+    </div>
+    {% else %}
+    <p class="hint" style="font-size:.88rem;">Még nincs mentett pont-adat.</p>
+    {% endif %}
+    {% if 'points' in actions %}
+    <form method="post" action="/jobs/start" style="margin-top:12px;">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="points">
+      <button class="btn small" {% if current_job %}disabled{% endif %}>
+        {{ 'Frissítés' if points else 'Lekérés most' }}
+      </button>
+    </form>
+    {% endif %}
+  </div>
+
 </section>
 
 <section class="panel">
@@ -67,105 +92,4 @@
   </p>
 </section>
 
-<section class="panel" id="pontok">
-  <div class="panel-head">
-    <div>
-      <h2>Lidl Pontok</h2>
-      <p class="hint">
-        {% if points %}Frissítve: {{ points.updated_at }}{% else %}Még nincs mentett pont-adat – a nyugták letöltésekor automatikusan frissül.{% endif %}
-      </p>
-    </div>
-    {% if 'points' in actions %}
-    <form method="post" action="/jobs/start" class="inline-form">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <input type="hidden" name="action" value="points">
-      <button class="btn small" {% if current_job %}disabled{% endif %}>Frissítés</button>
-    </form>
-    {% endif %}
-  </div>
-
-  {% if not points and 'points' not in actions %}
-  <p class="hint">
-    A pont-lekérés ebben a futó verzióban még nem elérhető – indítsd újra az
-    alkalmazást (a kód csak újraindítással töltődik be).
-  </p>
-  {% endif %}
-
-  {% if points %}
-  <div class="cards three" style="margin:0 0 14px;">
-    <div class="card stat">
-      <span>Egyenleg</span>
-      <strong>{{ points.balance|num }} pont</strong>
-      <small>felhasználható</small>
-    </div>
-    <div class="card stat">
-      <span>Nyugtákból szerzett</span>
-      <strong>{{ points.earned.total|num }} pont</strong>
-      <small>{{ points.earned.receipts }} nyugta ({{ points.earned.first }} – {{ points.earned.last }})</small>
-    </div>
-    <div class="card stat">
-      <span>Még függőben</span>
-      <strong>{{ points.earned.pending|num }} pont</strong>
-      <small>a vásárlás után másnap válik felhasználhatóvá</small>
-    </div>
-  </div>
-
-  {% if points.expiry and points.expiry.months %}
-  <h3>Érvényesség (FIFO szerint)</h3>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>Lejárat hónapja</th><th class="num">Pont</th><th>Legkorábbi nap</th></tr></thead>
-      <tbody>
-        {% for row in points.expiry.months %}
-        <tr>
-          <td>{{ row.month }}</td>
-          <td class="num">{{ row.points|num }}</td>
-          <td>{{ row.expiry }}{% if row.estimated %} <span class="badge muted">becsült</span>{% endif %}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  <p class="hint" style="margin-top:8px;">
-    A Lidl mindig a korábban szerzett pontot használja fel először, ezért a
-    mostani egyenleg a legutóbbi kötegekből áll. A legrégebbi kötegekből már
-    felhasznált vagy lejárt: {{ points.expiry.dropped|num }} pont.
-  </p>
-  {% endif %}
-
-  <h3 style="margin-top:16px;">Havi gyűjtés</h3>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>Hónap</th><th class="num">Szerzett pont</th><th class="num">Nyugták</th></tr></thead>
-      <tbody>
-        {% for row in points.earned.monthly %}
-        <tr>
-          <td>{{ row.month }}</td>
-          <td class="num">{{ row.points|num }}</td>
-          <td class="num">{{ row.receipts }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-
-  {% if points.rewards %}
-  <h3 style="margin-top:16px;">Jutalmak (pontkatalógus)</h3>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th class="num">Pont</th><th>Kedvezmény</th><th>Jutalom</th></tr></thead>
-      <tbody>
-        {% for row in points.rewards %}
-        <tr>
-          <td class="num">{{ row.points|num }}</td>
-          <td>{{ row.discount }}</td>
-          <td>{{ row.title }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% endif %}
-  {% endif %}
-</section>
 {% endblock %}

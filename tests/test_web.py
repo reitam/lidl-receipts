@@ -348,7 +348,20 @@ class WebTestCase(unittest.TestCase):
         from lidl.points import SNAPSHOT_FILENAME, build_snapshot, save_snapshot
 
         snapshot = build_snapshot(
-            {"availablePoints": 7209, "storeId": "HU0353", "rewards": []}, self.receipts
+            {"availablePoints": 7209, "storeId": "HU0353", "rewards": []},
+            [
+                {
+                    "id": "P1",
+                    "date": "2026-07-02T10:00:00",
+                    "totalAmount": 5000.0,
+                    "store": {"id": "HU0353"},
+                    "collectingModel": {
+                        "points": 50,
+                        "pointsDate": "2028-07-01T00:00:00Z",
+                        "arePointsAvailable": True,
+                    },
+                }
+            ],
         )
         save_snapshot(self.data_dir / SNAPSHOT_FILENAME, snapshot)
         client, _auth = self.client()
@@ -359,7 +372,12 @@ class WebTestCase(unittest.TestCase):
 
         reports = client.get("/reports").text
         self.assertIn("Lidl Pontok", reports)
-        self.assertIn("Frissítve:", reports)
+        self.assertIn("Részletek", reports)
+
+        detail = client.get("/reports/points").text
+        self.assertIn("Érvényesség (FIFO szerint)", detail)
+        self.assertIn("Havi gyűjtés", detail)
+        self.assertNotIn("Jutalmak", detail)
 
     @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
     def test_jpg_is_generated_on_demand(self) -> None:

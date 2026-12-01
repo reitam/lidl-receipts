@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Lidl Pontok · Lidl nyugták{% endblock %}
+
+{% block content %}
+<h1>Lidl Pontok</h1>
+<p class="sub">Egyenleg, lejárati sorrend és havi gyűjtés.</p>
+
+<div class="btn-row" style="margin-bottom:14px;">
+  <a class="btn small" href="/reports">← Kimutatások</a>
+  {% if 'points' in actions %}
+  <form method="post" action="/jobs/start" class="inline-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="action" value="points">
+    <button class="btn small" {% if current_job %}disabled{% endif %}>Frissítés</button>
+  </form>
+  {% endif %}
+</div>
+
+{% if points %}
+<div class="cards three" style="margin:0 0 16px;">
+  <div class="card stat">
+    <span>Egyenleg</span>
+    <strong>{{ points.balance|num }} pont</strong>
+    <small>felhasználható</small>
+  </div>
+  <div class="card stat">
+    <span>Nyugtákból szerzett</span>
+    <strong>{{ points.earned.total|num }} pont</strong>
+    <small>{{ points.earned.receipts }} nyugta ({{ points.earned.first }} – {{ points.earned.last }})</small>
+  </div>
+  <div class="card stat">
+    <span>Még függőben</span>
+    <strong>{{ points.earned.pending|num }} pont</strong>
+    <small>a vásárlás után másnap válik felhasználhatóvá</small>
+  </div>
+</div>
+
+{% if points.expiry and points.expiry.months %}
+<section class="panel">
+  <div class="panel-head">
+    <h2>Érvényesség (FIFO szerint)</h2>
+    <span class="hint">Frissítve: {{ points.updated_at }}</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Lejárat hónapja</th><th class="num">Pont</th><th>Legkorábbi nap</th></tr></thead>
+      <tbody>
+        {% for row in points.expiry.months %}
+        <tr>
+          <td>{{ row.month }}</td>
+          <td class="num">{{ row.points|num }}</td>
+          <td>{{ row.expiry }}{% if row.estimated %} <span class="badge muted">becsült</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="hint" style="margin-top:8px;">
+    A Lidl mindig a korábban szerzett pontot használja fel először, ezért a
+    mostani egyenleg a legutóbbi kötegekből áll. A legrégebbi kötegekből már
+    felhasznált vagy lejárt: {{ points.expiry.dropped|num }} pont.
+  </p>
+</section>
+{% endif %}
+
+<section class="panel">
+  <div class="panel-head"><h2>Havi gyűjtés</h2></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Hónap</th><th class="num">Szerzett pont</th><th class="num">Nyugták</th></tr></thead>
+      <tbody>
+        {% for row in points.earned.monthly %}
+        <tr>
+          <td>{{ row.month }}</td>
+          <td class="num">{{ row.points|num }}</td>
+          <td class="num">{{ row.receipts }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="hint" style="margin-top:8px;">
+    A nyugtákból számolt összeg a <b>szerzett (bruttó)</b> pont; a beváltott
+    jutalmak és levonások csak az egyenlegben jelennek meg.
+  </p>
+</section>
+{% else %}
+<section class="panel">
+  <div class="empty-state">
+    <h2>Még nincs pont-adat</h2>
+    <p>
+      {% if 'points' in actions %}
+      A pontok a nyugták letöltésekor frissülnek automatikusan, vagy kérhetők le azonnal.
+      {% else %}
+      A pont-lekérés ebben a futó verzióban még nem elérhető – indítsd újra az
+      alkalmazást (a kód csak újraindítással töltődik be).
+      {% endif %}
+    </p>
+    {% if 'points' in actions %}
+    <form method="post" action="/jobs/start" class="inline-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="points">
+      <button class="btn primary" {% if current_job %}disabled{% endif %}>Lekérés most</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

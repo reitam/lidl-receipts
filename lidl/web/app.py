@@ -731,6 +731,17 @@ def create_app(
             files={key: path.is_file() for key, path in files.items()},
             stats=store.stats(),
             points=store.points_snapshot(),
+            actions=ACTIONS,
+        )
+
+    @app.get("/reports/points", response_class=HTMLResponse)
+    def points_page(request: Request):
+        return page(
+            request,
+            "points.html",
+            active="reports",
+            points=store.points_snapshot(),
+            actions=ACTIONS,
         )
 
     @app.get("/reports/warranty", response_class=HTMLResponse)

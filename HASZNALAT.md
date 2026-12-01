@@ -288,8 +288,9 @@ vásárlástól számított kb. 24 hónapig érvényes; az aznapi vásárlás po
 másnap válik felhasználhatóvá.
 
 A **webes felületen**: az Áttekintésen egy *Lidl Pontok* kártya mutatja az
-egyenleget és a legközelebbi lejáratot, a részletes bontás (lejárati idővonal,
-havi gyűjtés, jutalmak) pedig a **Kimutatások → Lidl Pontok** szakaszban van.
+egyenleget és a legközelebbi lejáratot; a Kimutatások oldalon a harmadik
+kártya (*Lidl Pontok*) összegzi a pontokat, és a **Részletek** gombra
+kattintva nyílik a lejárati idővonal és a havi gyűjtés.
 
 Az **érvényesség** a Lidl FIFO-szabálya szerint számol (mindig a korábban
 szerzett pont fogy el először), ezért a mostani egyenleg a legutóbbi
