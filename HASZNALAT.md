@@ -287,6 +287,11 @@ lejárati bontást és a jutalmak pontköltségét mutatja. A jóváírt pont a
 vásárlástól számított kb. 24 hónapig érvényes; az aznapi vásárlás pontja
 másnap válik felhasználhatóvá. (A webes felületen ez még nem jelenik meg.)
 
+> **Fontos:** a nyugtákból csak a **szerzett (bruttó)** pont számolható. A
+> beváltott jutalmak, levonások és visszavonások nem látszanak a nyugtákon,
+> ezért az **érvényes, felhasználható egyenleg mindig az API értéke**
+> (`Egyenleg (API)`), a CLI ki is írja a kettő különbségét.
+
 ### Docker
 
 A teljes eszköz konténerben is fut: `docker compose up -d --build`, a felület

@@ -244,9 +244,9 @@ def cmd_points(args: argparse.Namespace) -> int:
     print("Lidl Pontok")
     print("=" * 46)
     if balance is not None:
-        print(f"Egyenleg (API):      {num(balance)} pont")
+        print(f"Egyenleg (API):      {num(balance)} pont   <- ez az érvényes, felhasználható pont")
     else:
-        print(f"Egyenleg (API):      nem sikerült lekérni")
+        print("Egyenleg (API):      nem sikerült lekérni")
         if api_error:
             print(f"  ok: {api_error.splitlines()[0][:150]}")
     print()
@@ -255,10 +255,17 @@ def cmd_points(args: argparse.Namespace) -> int:
         print("(A Lidl Pontok 2026. július 2-án indult; előtte nincs ilyen mező.)")
         return 0
 
-    print(f"Nyugták alapján ({stats['first']} – {stats['last']}, {stats['receipts']} nyugta):")
+    print(f"Nyugtákból számolt bruttó ({stats['first']} – {stats['last']}, {stats['receipts']} nyugta):")
     print(f"  Szerzett pont:     {num(stats['total'])}")
     print(f"  Jóváírva:          {num(stats['available'])}")
     print(f"  Függőben:          {num(stats['pending'])}")
+    if balance is not None and stats["total"] >= balance:
+        print(f"  Különbség:         {num(stats['total'] - balance)}")
+        print("    (beváltott jutalom, levonás vagy visszavonás – a nyugtákból nem")
+        print("     látszik, ezért az érvényes pont az API-egyenleg)")
+    elif balance is not None:
+        print(f"  Különbség:         {num(balance - stats['total'])} (az API több pontot mutat)")
+        print("    (valószínűleg olyan nyugta, ami még nincs letöltve)")
     print()
     print("Havi bontás:")
     for row in stats["monthly"]:
