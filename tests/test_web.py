@@ -380,6 +380,33 @@ class WebTestCase(unittest.TestCase):
         self.assertNotIn("Jutalmak", detail)
 
     @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
+    def test_jobs_page_has_inline_log_toggle(self) -> None:
+        payload = [
+            {
+                "id": "abc123abc123",
+                "action": "fetch",
+                "label": "Új nyugták letöltése",
+                "source": "manual",
+                "status": "done",
+                "returncode": 0,
+                "started_at": time.time() - 60,
+                "finished_at": time.time() - 30,
+                "log_name": "",
+            }
+        ]
+        (self.data_dir / "jobs.json").write_text(json.dumps(payload), encoding="utf-8")
+        manager = JobManager(
+            self.data_dir, self.output_dir, settings_loader=lambda: self.settings
+        )
+        client = TestClient(
+            create_app(self.store, manager, Auth(""), lambda: self.settings, None)
+        )
+        html = client.get("/jobs").text
+        self.assertIn('data-log="abc123abc123"', html)
+        self.assertIn('id="log-abc123abc123"', html)
+        self.assertNotIn('target="_blank"', html)
+
+    @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
     def test_jpg_is_generated_on_demand(self) -> None:
         target = self.store.jpg_path(self.receipts[0])
         target.parent.mkdir(parents=True, exist_ok=True)

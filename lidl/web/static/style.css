@@ -214,6 +214,22 @@ form.inline-form { display: inline; margin: 0; }
 .pager { display: flex; gap: 8px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
 .pager .spacer { flex: 1; }
 
+.job-log-row > td { background: #f8fafc; padding: 0 10px 12px; }
+.job-log {
+  margin: 0;
+  background: #0f172a;
+  color: #e2e8f0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  max-height: 380px;
+  overflow: auto;
+  font-family: "Cascadia Mono", Consolas, monospace;
+  font-size: .78rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 dl.meta { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; font-size: .9rem; }
 dl.meta dt { color: var(--muted); font-weight: 600; }
 dl.meta dd { margin: 0; }

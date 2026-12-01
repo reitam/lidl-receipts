@@ -34,7 +34,14 @@
           </td>
           <td class="num">{{ job.duration }}</td>
           <td class="num">{{ job.returncode if job.returncode is not none else '' }}</td>
-          <td class="num"><a class="btn small" href="/jobs/{{ job.id }}/log" target="_blank" rel="noopener">Napló</a></td>
+          <td class="num">
+            <button type="button" class="btn small" data-log="{{ job.id }}" aria-expanded="false" aria-controls="log-{{ job.id }}">Napló</button>
+          </td>
+        </tr>
+        <tr class="job-log-row" id="log-{{ job.id }}" data-status="{{ job.status }}" hidden>
+          <td colspan="7">
+            <pre class="job-log">Napló betöltése…</pre>
+          </td>
         </tr>
         {% endfor %}
       </tbody>
@@ -44,4 +51,73 @@
   <p class="empty">Még nem futott feladat. Indíts egyet az <a href="/">áttekintés</a> oldalon.</p>
   {% endif %}
 </div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const buttons = Array.from(document.querySelectorAll('button[data-log]'));
+  if (!buttons.length) return;
+  let timer = null;
+
+  function closeAll() {
+    if (timer) { clearInterval(timer); timer = null; }
+    document.querySelectorAll('.job-log-row').forEach(function (row) { row.hidden = true; });
+    buttons.forEach(function (btn) {
+      btn.textContent = 'Napló';
+      btn.setAttribute('aria-expanded', 'false');
+    });
+  }
+
+  function fill(row, text) {
+    const pre = row.querySelector('pre');
+    const atBottom = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 20;
+    pre.textContent = text;
+    if (atBottom) pre.scrollTop = pre.scrollHeight;
+  }
+
+  buttons.forEach(function (btn) {
+    btn.addEventListener('click', async function () {
+      const id = btn.dataset.log;
+      const row = document.getElementById('log-' + id);
+      if (!row) return;
+      const wasOpen = !row.hidden;
+      closeAll();
+      if (wasOpen) return;
+
+      row.hidden = false;
+      btn.textContent = 'Bezárás';
+      btn.setAttribute('aria-expanded', 'true');
+      const pre = row.querySelector('pre');
+      if (!pre.dataset.loaded) {
+        try {
+          const response = await fetch('/jobs/' + id + '/log', { cache: 'no-store' });
+          fill(row, await response.text());
+          pre.dataset.loaded = '1';
+        } catch (error) {
+          fill(row, 'A napló nem tölthető be: ' + error.message);
+          return;
+        }
+      }
+      pre.scrollTop = pre.scrollHeight;
+
+      if (row.dataset.status === 'running') {
+        timer = setInterval(async function () {
+          try {
+            const response = await fetch('/jobs/' + id + '.json', { cache: 'no-store' });
+            if (!response.ok) return;
+            const data = await response.json();
+            fill(row, data.output || '');
+            if (data.status !== 'running') {
+              row.dataset.status = data.status;
+              clearInterval(timer);
+              timer = null;
+            }
+          } catch (error) { /* átmeneti hiba: marad a következő kör */ }
+        }, 2000);
+      }
+    });
+  });
+})();
+</script>
 {% endblock %}
