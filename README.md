@@ -91,7 +91,7 @@ A webes felületen a **Lidl fiók → Manuális bejelentkezés** az út:
    **Preserve log** opciót, és szűrj a `callback` szóra.
 3. Másold ki a felület által adott **Lidl Plus engedélyező URL**-t, és
    illeszd be **ugyanannak a lapnak a címsorába, ahol a DevTools nyitva
-   van**. (A „Megnyitás új lapon” gomb új lapot nyit, ahol nincs DevTools.)
+   van**.
 4. A callback URL a Network fülön jelenik meg egy `callback?code=…` sorban
    (Status: canceled), akkor is, ha a böngésző nem mutat hibaoldalt.
    Jobb klikk → **Copy** → **Copy link address** (magyarul: **Hivatkozás
@@ -107,8 +107,6 @@ A kézi beillesztés a **Lidl fiók** oldalon, illetve a CLI-ben is elérhető:
 
 - Windowson a `python -m lidl login` egy ideiglenes
   `com.lidlplus.app://` protokoll-kezelővel kapja el a callbacket.
-- Dockerben a `docker compose exec -it lidl python -m lidl login --manual
-  --force` a kézi út (a `--force` a meglévő token miatt kell).
 
 A refresh token minden frissítésnél rotálódik. **Egyszerre csak egy példány
 használja ugyanazt a tokent** – különben a két példány elveheti egymásét.

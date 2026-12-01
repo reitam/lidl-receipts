@@ -59,9 +59,7 @@ Ha kész, ezt írja ki: `Kész. Következő lépés: ...`
    **Preserve log** opciót, és a szűrőbe írd: `callback`.
 5. Másold ki a felület által adott **Lidl Plus engedélyező URL**-t az
    **URL másolása** gombbal, majd illeszd be **ugyanannak a lapnak a
-   címsorába, ahol a DevTools nyitva van**, és nyomj Entert. (A
-   **Megnyitás új lapon** gomb új lapot nyit, ahol nincs DevTools – a
-   DevTools-os módszerhez ne azt használd.)
+   címsorába, ahol a DevTools nyitva van**, és nyomj Entert.
 6. A Lidl bejelentkezés után a callback URL a **Network** fülön jelenik meg
    egy `callback?code=…` sorban (Status: **canceled**), akkor is, ha a
    böngésző nem mutat hibaoldalt. Kattints a sorra jobb gombbal →

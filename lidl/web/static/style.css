@@ -187,6 +187,18 @@ form.inline-form { display: inline; margin: 0; }
 .hint { color: var(--muted); font-size: .82rem; }
 .hint code { background: #e7f1f3; padding: 1px 5px; border-radius: 4px; }
 
+.login-steps { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.login-step {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  background: #fbfdfd;
+}
+.login-step h3 { margin: 0 0 6px; font-size: .95rem; }
+.login-step p { margin: 0 0 10px; font-size: .88rem; color: var(--muted); }
+.login-step .field { margin-top: 4px; }
+.login-step .btn-row { margin-top: 8px; }
+
 .actions-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .action-card { border: 1px solid var(--border); border-radius: 11px; padding: 11px 12px; background: #fbfdfd; }
 .action-card h3 { margin: 0 0 3px; font-size: .92rem; }

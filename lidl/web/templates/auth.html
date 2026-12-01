@@ -34,77 +34,101 @@
   <div style="margin-top:14px;">
     {% if flow %}
     <h2>Bejelentkezés folyamatban</h2>
+    <p class="hint" style="margin:6px 0 14px;">
+      A lépéseknél mindig ott van, amit másolni vagy beilleszteni kell.
+      A callback URL nem a címsorban, hanem a DevTools Network fülén jelenik meg.
+    </p>
 
-    <ol style="padding-left:18px; font-size:.9rem; margin:10px 0; line-height:1.55;">
-      <li>Ha még nem vagy bejelentkezve, nyisd meg a
-        <a href="https://www.lidl.hu/" target="_blank" rel="noopener">lidl.hu-t</a>,
-        és lépj be e-mail/jelszóval vagy Google-fiókkal. Így a Lidl Plus
-        kliensnél már nem kér SMS-t/reCAPTCHA-t.</li>
-      <li>Nyisd meg a böngésző <b>fejlesztői eszközeit</b>:
-        <b>F12</b> vagy <b>Ctrl+Shift+I</b>. Válaszd a <b>Network</b> fület,
-        kapcsold be a <b>Preserve log</b> opciót, és a szűrőmezőbe írd be:
-        <code>callback</code>.</li>
-      <li>Másold ki a lenti <b>Lidl Plus engedélyező URL</b>-t az
-        <b>URL másolása</b> gombbal, majd illeszd be <b>ugyanannak a lapnak
-        a címsorába, ahol a DevTools nyitva van</b>, és nyomj Entert.
-        <span class="hint">(A „Megnyitás új lapon” gomb külön lapot nyit,
-        ahol nincs DevTools – a DevTools-os módszerhez ne azt használd.)</span></li>
-      <li>A Lidl bejelentkezés után a böngésző <b>nem biztos, hogy hibaoldalt
-        mutat</b>. A callback URL a <b>Network</b> fülön jelenik meg egy
-        <code>callback?code=…</code> sorban (Status: <i>canceled</i>).
-        Kattints rá jobb gombbal → <b>Copy</b> → <b>Copy link address</b>
-        (Chrome magyarul: <b>Hivatkozás címének másolása</b>). Ha nem
-        találod, kattints a sorra, és a <b>Headers → Request URL</b> mezőből
-        is kimásolhatod.</li>
-      <li>Illeszd be ide a <b>Callback URL vagy kód</b> mezőbe (vagy használd
-        a <b>Beillesztés a vágólapról</b> gombot), majd kattints a
-        <b>Bejelentkezés befejezése</b> gombra.</li>
+    <ol class="login-steps">
+      <li class="login-step">
+        <h3>1. Jelentkezz be a lidl.hu-ra</h3>
+        <p>
+          Nyisd meg a
+          <a href="https://www.lidl.hu/" target="_blank" rel="noopener">lidl.hu-t</a>,
+          és lépj be e-mail/jelszóval vagy Google-fiókkal. Így a Lidl Plus
+          kliensnél már nem kér SMS-t/reCAPTCHA-t.
+        </p>
+      </li>
+
+      <li class="login-step">
+        <h3>2. Készítsd elő a DevTools-t</h3>
+        <p>
+          Nyisd meg a böngésző fejlesztői eszközeit: <b>F12</b> vagy
+          <b>Ctrl+Shift+I</b>. Válaszd a <b>Network</b> fület, kapcsold be a
+          <b>Preserve log</b> opciót, és a szűrőmezőbe írd be:
+          <code>callback</code>. Ezt abban a lapban csináld, ahová a
+          következő lépésben az URL-t be fogod illeszteni.
+        </p>
+      </li>
+
+      <li class="login-step">
+        <h3>3. Nyisd meg a Lidl Plus engedélyező URL-t</h3>
+        <p>
+          Másold ki az alábbi URL-t, és illeszd be <b>ugyanannak a lapnak a
+          címsorába, ahol a DevTools nyitva van</b>, majd nyomj Entert.
+        </p>
+        <div class="field">
+          <label for="auth-url">Lidl Plus engedélyező URL</label>
+          <textarea id="auth-url" rows="3" readonly style="width:100%;">{{ flow.url }}</textarea>
+        </div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button class="btn primary" type="button" id="copy-url">URL másolása</button>
+          <span class="hint">Lejár: {{ flow.expires_in // 60 }} perc</span>
+        </div>
+      </li>
+
+      <li class="login-step">
+        <h3>4. Másold ki a callback URL-t</h3>
+        <p>
+          A Lidl bejelentkezés után a callback URL a <b>Network</b> fülön
+          jelenik meg egy <code>callback?code=…</code> sorban
+          (Status: <i>canceled</i>) – akkor is, ha a böngésző nem mutat
+          hibaoldalt. Kattints a sorra jobb gombbal →
+          <b>Copy</b> → <b>Copy link address</b> (Chrome magyarul:
+          <b>Hivatkozás címének másolása</b>). Ha nem találod, a sor
+          <b>Headers → Request URL</b> mezőjéből is kimásolhatod.
+        </p>
+        <figure style="margin:10px 0 14px;">
+          <img
+            src="/static/login-network.png?v={{ static_version }}"
+            alt="Chrome DevTools Network fül a callback kéréssel"
+            style="max-width:100%; border:1px solid var(--border); border-radius:10px; display:block;"
+          >
+          <figcaption class="hint" style="margin-top:6px;">
+            Illusztráció: a callback sor a Network fülön; jobb klikk →
+            Copy → Copy link address.
+          </figcaption>
+        </figure>
+        <form method="post" action="/auth/finish" id="finish-form">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <div class="field">
+            <label for="pasted">Callback URL vagy kód</label>
+            <textarea id="pasted" name="pasted" rows="2" placeholder="com.lidlplus.app://callback?code=..." style="width:100%;">{{ pasted or '' }}</textarea>
+          </div>
+          <div class="btn-row" style="margin-top:8px;">
+            <button class="btn" type="button" id="paste-callback">Beillesztés a vágólapról</button>
+          </div>
+
+          <h3 style="margin-top:16px;">5. Fejezd be a bejelentkezést</h3>
+          <p>Ellenőrizd, hogy a callback URL bekerült a fenti mezőbe, majd:</p>
+          <div class="btn-row">
+            <button class="btn primary" type="submit">Bejelentkezés befejezése</button>
+          </div>
+        </form>
+      </li>
     </ol>
 
-    <figure style="margin:12px 0 16px;">
-      <img
-        src="/static/login-network.png?v={{ static_version }}"
-        alt="Chrome DevTools Network fül a callback kéréssel"
-        style="max-width:100%; border:1px solid var(--border); border-radius:10px; display:block;"
-      >
-      <figcaption class="hint" style="margin-top:6px;">
-        Illusztráció: a callback sor a Network fülön; jobb klikk →
-        Copy → Copy link address.
-      </figcaption>
-    </figure>
-
-    <div class="field">
-      <label for="auth-url">Lidl Plus engedélyező URL</label>
-      <textarea id="auth-url" rows="3" readonly style="width:100%;">{{ flow.url }}</textarea>
-    </div>
-    <div class="btn-row" style="margin-top:8px;">
-      <button class="btn small" type="button" id="copy-url">URL másolása</button>
-      <a class="btn small" href="{{ flow.url }}" target="_blank" rel="noopener">Megnyitás új lapon</a>
-      <span class="hint">Lejár: {{ flow.expires_in // 60 }} perc</span>
-    </div>
-
-    <form method="post" action="/auth/finish" id="finish-form" style="margin-top:16px;">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <div class="field">
-        <label for="pasted">Callback URL vagy kód</label>
-        <textarea id="pasted" name="pasted" rows="2" placeholder="com.lidlplus.app://callback?code=..." style="width:100%;">{{ pasted or '' }}</textarea>
-      </div>
-      <div class="btn-row" style="margin-top:8px;">
-        <button class="btn primary" type="submit">Bejelentkezés befejezése</button>
-        <button class="btn" type="button" id="paste-callback">Beillesztés a vágólapról</button>
-      </div>
-    </form>
-
-    <form method="post" action="/auth/cancel" style="margin-top:8px;">
+    <form method="post" action="/auth/cancel" style="margin-top:12px;">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <button class="btn small" type="submit">Mégse</button>
     </form>
     {% else %}
     <h2>Manuális bejelentkezés</h2>
     <p class="hint" style="margin-top:10px;">
-      A folyamat két részből áll: bejelentkezés a lidl.hu-ra, majd a Lidl Plus
-      engedélyező URL megnyitása. A callback URL a böngésző Network fülén
-      jelenik meg; az útmutató a következő lépésben végigvezet.
+      A folyamat lépésről lépésre végigvezet: lidl.hu belépés, DevTools
+      előkészítés, a Lidl Plus URL megnyitása, majd a callback URL
+      kimásolása és beillesztése. Minden lépésnél ott lesz a szükséges
+      mező vagy gomb.
     </p>
     <form method="post" action="/auth/start" style="margin-top:14px;">
       <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -113,18 +137,6 @@
     {% endif %}
   </div>
 </details>
-
-<section class="panel">
-  <div class="panel-head"><h2>Ha a felület nem elérhető</h2></div>
-  <p class="hint" style="margin:0;">
-    Konténerben a parancssori mód is működik:
-    <code>docker compose exec -it lidl python -m lidl login --manual --force</code>
-    – kiírja az URL-t, majd a beillesztett callback URL-lel fejezi be. A
-    <code>--force</code> azért kell, mert már van mentett token. A CLI a natív
-    klienst használja, ezért SMS-t is kérhet; a webes manuális flow a
-    lidl.hu-s SSO miatt kényelmesebb.
-  </p>
-</section>
 {% endblock %}
 
 {% block scripts %}
@@ -147,7 +159,7 @@ document.getElementById('paste-callback')?.addEventListener('click', async () =>
     const text = await navigator.clipboard.readText();
     if (!text) throw new Error('üres vágólap');
     field.value = text;
-    document.getElementById('finish-form')?.requestSubmit();
+    field.focus();
   } catch (error) {
     field.focus();
     alert('A vágólap nem olvasható ebben a böngészőben. Illeszd be kézzel (Ctrl+V).');
