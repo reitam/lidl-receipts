@@ -206,6 +206,82 @@ def cmd_all(args: argparse.Namespace) -> int:
     return cmd_warranty(args)
 
 
+def cmd_points(args: argparse.Namespace) -> int:
+    """Lidl Pontok: egyenleg az API-ból + statisztika a nyugtákból."""
+    from .points import earned_stats, latest_store_code, reward_rows
+
+    receipts = load_receipts(args.country)
+    stats = earned_stats(receipts)
+    balance: int | None = None
+    rewards: list[dict] = []
+    api_error = ""
+    if not args.no_api:
+        try:
+            model = LidlClient(token_store(args.country)).points(latest_store_code(receipts))
+            balance = int(model.get("availablePoints") or 0)
+            rewards = reward_rows(model)
+        except (AuthError, ApiError) as exc:
+            api_error = str(exc)
+
+    if args.json:
+        print(
+            json.dumps(
+                {
+                    "balance": balance,
+                    "api_error": api_error,
+                    "earned": stats,
+                    "rewards": rewards,
+                },
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return 0
+
+    def num(value: int) -> str:
+        return f"{value:,}".replace(",", " ")
+
+    print("Lidl Pontok")
+    print("=" * 46)
+    if balance is not None:
+        print(f"Egyenleg (API):      {num(balance)} pont")
+    else:
+        print(f"Egyenleg (API):      nem sikerült lekérni")
+        if api_error:
+            print(f"  ok: {api_error.splitlines()[0][:150]}")
+    print()
+    if not stats["receipts"]:
+        print("A letöltött nyugták között nincs pont-adat.")
+        print("(A Lidl Pontok 2026. július 2-án indult; előtte nincs ilyen mező.)")
+        return 0
+
+    print(f"Nyugták alapján ({stats['first']} – {stats['last']}, {stats['receipts']} nyugta):")
+    print(f"  Szerzett pont:     {num(stats['total'])}")
+    print(f"  Jóváírva:          {num(stats['available'])}")
+    print(f"  Függőben:          {num(stats['pending'])}")
+    print()
+    print("Havi bontás:")
+    for row in stats["monthly"]:
+        print(f"  {row['month']}   {num(row['points']):>9} pont ({row['receipts']} nyugta)")
+    if stats["expiring"]:
+        print()
+        print("Lejárat (a jóváírt pontok):")
+        for row in stats["expiring"]:
+            print(f"  {row['month']}   {num(row['points']):>9} pont")
+    if stats["pending_dates"]:
+        print()
+        print("Függőben, jóváírás napja:")
+        for row in stats["pending_dates"]:
+            print(f"  {row['date']}   {num(row['points']):>9} pont")
+    if rewards:
+        print()
+        print("Jutalmak (a pont-katalógusból):")
+        for row in rewards[:8]:
+            title = row["title"] or row["id"]
+            print(f"  {num(row['points']):>7} pont  {row['discount']:<5} {title[:48]}")
+    return 0
+
+
 def cmd_status(args: argparse.Namespace) -> int:
     store = token_store(args.country)
     print(f"Bejelentkezés: {'van' if store.exists() else 'NINCS'} ({store.path})")
@@ -328,6 +404,21 @@ def build_parser() -> argparse.ArgumentParser:
 
     status = subparsers.add_parser("status", help="Állapot összefoglaló")
     status.set_defaults(func=cmd_status)
+
+    points = subparsers.add_parser(
+        "points", help="Lidl Pontok: egyenleg és a nyugtákból számolt statisztika"
+    )
+    points.add_argument(
+        "--no-api",
+        action="store_true",
+        help="Csak a letöltött nyugtákból számoljon (ne kérdezze le az egyenleget)",
+    )
+    points.add_argument(
+        "--json",
+        action="store_true",
+        help="Gépileg olvasható JSON kimenet",
+    )
+    points.set_defaults(func=cmd_points)
 
     dashboard = subparsers.add_parser(
         "dashboard", help="Helyi böngészős vezérlőpult indítása (127.0.0.1)"

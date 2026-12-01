@@ -14,6 +14,8 @@ import requests
 from .auth import AuthError, TokenData, TokenStore, refresh_access_token
 
 TICKETS_BASE = "https://tickets.lidlplus.com/api"
+HOME_BASE = "https://home.lidlplus.com/api/v2"
+STORES_BASE = "https://stores.lidlplus.com/api/v4"
 DEFAULT_APP_VERSION = "16.45.5"
 
 Progress = Callable[[str], None]
@@ -62,14 +64,20 @@ class LidlClient:
 
     # --------------------------------------------------------------- requests
 
-    def _request(self, url: str, params: dict | None = None) -> dict:
+    def _request(self, url: str, params: dict | None = None, payload: dict | None = None) -> dict:
         refreshed = False
         last_error: Exception | None = None
         for attempt in range(1, 6):
             try:
-                response = self.session.get(
-                    url, headers=self._headers(), params=params, timeout=self.timeout
-                )
+                if payload is None:
+                    response = self.session.get(
+                        url, headers=self._headers(), params=params, timeout=self.timeout
+                    )
+                else:
+                    response = self.session.post(
+                        url, headers=self._headers(), params=params, json=payload,
+                        timeout=self.timeout,
+                    )
             except requests.RequestException as exc:
                 last_error = exc
                 self._sleep(attempt, f"hálózati hiba: {type(exc).__name__}")
@@ -145,6 +153,40 @@ class LidlClient:
     def ticket(self, ticket_id: str) -> dict:
         url = f"{TICKETS_BASE}/v3/{self.token.country}/tickets/{ticket_id}"
         return self._request(url)
+
+    # ------------------------------------------------------------------ points
+
+    def points(self, store_id: str | None = None) -> dict:
+        """Lidl Pontok egyenleg és jutalom-katalógus.
+
+        A Lidl kezdőképernyő ``collectingModel`` modulját kéri le. A modulhoz
+        kötelező egy bolt-azonosító (``storeId``, pl. ``HU0353``), a pontok
+        viszont fiók-szintűek, ezért bármelyik bolt kódja megfelel.
+        """
+        store = (store_id or "").strip() or self.default_store_id()
+        payload = {
+            "storeId": store,
+            "modules": [{"moduleName": "collectingModel", "aggregateVersion": 1}],
+        }
+        data = self._request(f"{HOME_BASE}/{self.token.country}/home/logged", payload=payload)
+        model = data.get("collectingModel") if isinstance(data, dict) else None
+        if not isinstance(model, dict) or "availablePoints" not in model:
+            raise ApiError(
+                "A Lidl nem adott pont-adatot (collectingModel). Lehet, hogy a "
+                "fiókban még nincs Lidl Pontok, vagy a modul neve megváltozott."
+            )
+        model.setdefault("storeId", store)
+        return model
+
+    def default_store_id(self) -> str:
+        """Egy bolt-azonosító a pont-modulhoz (az első találat)."""
+        stores = self._request(f"{STORES_BASE}/{self.token.country}")
+        items = stores if isinstance(stores, list) else (stores.get("stores") or [])
+        for store in items:
+            code = str(store.get("storeKey") or store.get("id") or "").strip()
+            if code:
+                return code
+        raise ApiError("Nem találtam bolt-azonosítót a Lidl bolt-listájában.")
 
 
 def safe_id(ticket_id: str) -> str:

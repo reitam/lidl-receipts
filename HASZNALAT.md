@@ -268,6 +268,25 @@ A felület:
 A szerver csak localhoston figyel; a terminálban `Ctrl+C`-vel állítható le.
 Haladóknak: `.\lidl.cmd dashboard` (helyi) vagy `.\lidl.cmd serve` (hálózat).
 
+### Lidl Pontok
+
+A Lidl 2026. július 2-án indította a pontgyűjtést Magyarországon (minden
+megkezdett 100 Ft után 1 pont). A letöltött nyugták részletes JSON-je minden
+vásárlásnál tartalmazza a jóváírt pontot, ezért visszamenőleg is számolható;
+az **aktuális egyenleget** és a **jutalom-katalógust** a Lidl kezdőképernyő
+API-ja adja:
+
+```powershell
+.\lidl.cmd points          # egyenleg (API) + a nyugtákból számolt statisztika
+.\lidl.cmd points --no-api # csak a helyi nyugtákból, hálózat nélkül
+.\lidl.cmd points --json   # gépileg olvasható kimenet
+```
+
+A kimenet a havi gyűjtést, a jóváírt és a még függőben lévő pontokat, a
+lejárati bontást és a jutalmak pontköltségét mutatja. A jóváírt pont a
+vásárlástól számított kb. 24 hónapig érvényes; az aznapi vásárlás pontja
+másnap válik felhasználhatóvá. (A webes felületen ez még nem jelenik meg.)
+
 ### Docker
 
 A teljes eszköz konténerben is fut: `docker compose up -d --build`, a felület
@@ -312,6 +331,7 @@ Ha valamit mégis újra akarsz tölteni, illetve újrarenderelni:
 | `.\lidl.cmd render --format both` | PDF és JPG is |
 | `.\lidl.cmd export` | Excel/CSV jegyzék újragenerálása |
 | `.\lidl.cmd warranty` | Műszaki/szerszám 3 éves garancia Excel |
+| `.\lidl.cmd points` | Lidl Pontok egyenleg + statisztika |
 | `.\lidl.cmd dashboard` | Helyi webes felület (127.0.0.1:8765) |
 | `.\lidl.cmd serve` | Webes felület hálózaton (0.0.0.0:8765) |
 | `.\lidl.cmd all` | Letöltés + PDF + jegyzék + garancia kimutatás |
