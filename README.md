@@ -41,6 +41,10 @@ vagy személyes adat).
 - **Webes felület** – áttekintés, kereshető nyugtalista (a tételek között is),
   nyugta-előnézet, PDF/JPG/JSON letöltés, **tételkereső Food / Non Food
   bontással és éves/havi összesítővel**, riportok, futásnapló, beállítások.
+- **Lidl Pontok** – az aktuális pontegyenleg, a nyugtákból számolt havi
+  gyűjtés és a pontok lejárati sorrendje (a Lidl FIFO-szabálya szerint).
+- **Napi szinkron** – új nyugták + PDF-jeik + jegyzék + garancia egy lépésben;
+  a teljes végigfutás csak az első feltöltéshez vagy PDF-pótláshoz kell.
 - **Ütemezés + ntfy** – napi automatikus frissítés, értesítés sikerrel/hibával
   (például lejárt token esetén).
 - **Docker** – egy konténer, volume-on tárolt adatokkal; a token és a nyugták
@@ -118,13 +122,15 @@ használja ugyanazt a tokent** – különben a két példány elveheti egymás�
 | `python -m lidl login` | Bejelentkezés (automatikus callback-elfogással, Windowson) |
 | `python -m lidl login --manual` | Callback URL kézi beillesztése (ha van token: `--force`) |
 | `python -m lidl login --force` | Új token kérése |
-| `python -m lidl fetch` | Nyugták letöltése (csak az újakat) |
+| `python -m lidl fetch` | Napi szinkron: új nyugták + PDF + jegyzék + garancia |
+| `python -m lidl fetch --json-only` | Csak a JSON töltődjön le, származtatott fájlok nélkül |
 | `python -m lidl fetch --full` | Minden nyugta újraletöltése |
 | `python -m lidl render` | Hiányzó PDF-ek elkészítése |
 | `python -m lidl render --format both` | PDF és JPG |
 | `python -m lidl export` | Excel/CSV jegyzék |
 | `python -m lidl warranty` | 3 éves garancia-kimutatás |
-| `python -m lidl all` | fetch + render + export + warranty |
+| `python -m lidl points` | Lidl Pontok egyenleg + statisztika (`--no-api`, `--json`) |
+| `python -m lidl all` | fetch + render + export + warranty (első feltöltés / PDF-pótlás) |
 | `python -m lidl status` | Token, nyugták, időszak, PDF-ek |
 | `python -m lidl dashboard` | Helyi webes felület (127.0.0.1:8765) |
 | `python -m lidl serve` | Webes felület hálózaton (0.0.0.0:8765) |
