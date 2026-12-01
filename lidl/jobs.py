@@ -48,6 +48,10 @@ ACTIONS: dict[str, dict] = {
         "label": "Garancia kimutatás",
         "args": ["warranty"],
     },
+    "points": {
+        "label": "Lidl Pontok frissítése",
+        "args": ["points"],
+    },
     "all": {
         "label": "Teljes frissítés",
         "args": ["all", "--no-auto-login"],

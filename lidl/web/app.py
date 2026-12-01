@@ -553,6 +553,7 @@ def create_app(
             active="dashboard",
             stats=stats,
             recent=recent,
+            points=store.points_snapshot(),
             job=job_obj,
             last_job=history[0] if history else None,
             actions=ACTIONS,
@@ -729,6 +730,7 @@ def create_app(
             warranty_expired=len(warranty) - len(active),
             files={key: path.is_file() for key, path in files.items()},
             stats=store.stats(),
+            points=store.points_snapshot(),
         )
 
     @app.get("/reports/warranty", response_class=HTMLResponse)

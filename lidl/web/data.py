@@ -83,6 +83,12 @@ class ReceiptStore:
     def token_exists(self) -> bool:
         return (self.data_dir / f"token_{self.country}.json").is_file()
 
+    def points_snapshot(self) -> dict:
+        """A legutóbb elmentett Lidl Pontok pillanatkép (üres dict, ha nincs)."""
+        from ..points import SNAPSHOT_FILENAME, load_snapshot
+
+        return load_snapshot(self.data_dir / SNAPSHOT_FILENAME)
+
     def _signature_now(self) -> tuple[int, float]:
         files = list(self.receipts_dir.glob("*.json"))
         newest = max((path.stat().st_mtime for path in files), default=0.0)

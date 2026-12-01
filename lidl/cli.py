@@ -57,6 +57,24 @@ def require_login(country: str) -> None:
         )
 
 
+def refresh_points_snapshot(country: str, receipts: list[dict] | None = None) -> dict:
+    """Lekéri a pont-egyenleget és elmenti a felületnek a pillanatképet."""
+    from .points import (
+        SNAPSHOT_FILENAME,
+        build_snapshot,
+        latest_store_code,
+        load_points_receipts,
+        save_snapshot,
+    )
+
+    if receipts is None:
+        receipts = load_points_receipts(receipts_dir(country))
+    model = LidlClient(token_store(country)).points(latest_store_code(receipts))
+    snapshot = build_snapshot(model, receipts)
+    save_snapshot(DATA_DIR / SNAPSHOT_FILENAME, snapshot)
+    return snapshot
+
+
 def cmd_login(args: argparse.Namespace) -> int:
     store = token_store(args.country)
     if store.exists() and not args.force:
@@ -123,6 +141,13 @@ def cmd_fetch(args: argparse.Namespace) -> int:
         print(f"Hibás nyugták:         {len(stats['errors'])}")
         for ticket_id, error in stats["errors"][:10]:
             print(f"  - {ticket_id}: {error}")
+    try:
+        snapshot = refresh_points_snapshot(args.country)
+    except (AuthError, ApiError) as exc:
+        print(f"Lidl Pontok: nem frissült ({str(exc).splitlines()[0][:120]})")
+    else:
+        balance = f"{int(snapshot.get('balance') or 0):,}".replace(",", " ")
+        print(f"Lidl Pontok: {balance} pont (pillanatkép mentve)")
     return 0
 
 
@@ -211,9 +236,7 @@ def cmd_points(args: argparse.Namespace) -> int:
     from .points import (
         earned_stats,
         expiry_batches,
-        latest_store_code,
         remaining_expiries,
-        reward_rows,
     )
 
     receipts = load_receipts(args.country)
@@ -223,9 +246,9 @@ def cmd_points(args: argparse.Namespace) -> int:
     api_error = ""
     if not args.no_api:
         try:
-            model = LidlClient(token_store(args.country)).points(latest_store_code(receipts))
-            balance = int(model.get("availablePoints") or 0)
-            rewards = reward_rows(model)
+            snapshot = refresh_points_snapshot(args.country, receipts)
+            balance = int(snapshot.get("balance") or 0)
+            rewards = snapshot.get("rewards") or []
         except (AuthError, ApiError) as exc:
             api_error = str(exc)
 

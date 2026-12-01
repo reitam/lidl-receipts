@@ -48,6 +48,61 @@
   </div>
 </section>
 
+{% if points %}
+<section class="panel" style="margin-top:16px;">
+  <div class="panel-head">
+    <div>
+      <h2>Lidl Pontok</h2>
+      <p class="hint">Frissítve: {{ points.updated_at }}</p>
+    </div>
+    <div class="btn-row">
+      <form method="post" action="/jobs/start" class="inline-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="action" value="points">
+        <button class="btn small" {% if current_job %}disabled{% endif %}>Frissítés</button>
+      </form>
+      <a class="btn small" href="/reports#pontok">Részletek</a>
+    </div>
+  </div>
+  <div class="cards three" style="margin:0;">
+    <div class="card stat">
+      <span>Egyenleg</span>
+      <strong>{{ points.balance|num }} pont</strong>
+      <small>ez a felhasználható pont</small>
+    </div>
+    <div class="card stat">
+      <span>Legközelebb lejár</span>
+      {% if points.expiry and points.expiry.months %}
+      <strong style="font-size:1rem;">{{ points.expiry.months[0].expiry }}</strong>
+      <small>{{ points.expiry.months[0].points|num }} pont</small>
+      {% else %}
+      <strong style="font-size:1rem;">–</strong>
+      <small>nincs lejáró pont</small>
+      {% endif %}
+    </div>
+    <div class="card stat">
+      <span>Nyugtákból szerzett</span>
+      <strong>{{ points.earned.total|num }} pont</strong>
+      <small>{{ points.earned.receipts }} nyugta · {{ points.earned.pending|num }} függőben</small>
+    </div>
+  </div>
+</section>
+{% else %}
+<section class="panel" style="margin-top:16px;">
+  <div class="panel-head">
+    <div>
+      <h2>Lidl Pontok</h2>
+      <p class="hint">Még nincs mentett pont-adat. A nyugták letöltésekor automatikusan frissül.</p>
+    </div>
+    <form method="post" action="/jobs/start" class="inline-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="action" value="points">
+      <button class="btn small" {% if current_job %}disabled{% endif %}>Lekérés most</button>
+    </form>
+  </div>
+</section>
+{% endif %}
+
 {% if job %}
 <section class="panel console" id="job-panel" data-job="{{ job.id }}" data-status="{{ job.status }}">
   <div class="console-head">

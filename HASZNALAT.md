@@ -285,7 +285,11 @@ API-ja adja:
 A kimenet a havi gyűjtést, a jóváírt és a még függőben lévő pontokat, a
 lejárati bontást és a jutalmak pontköltségét mutatja. A jóváírt pont a
 vásárlástól számított kb. 24 hónapig érvényes; az aznapi vásárlás pontja
-másnap válik felhasználhatóvá. (A webes felületen ez még nem jelenik meg.)
+másnap válik felhasználhatóvá.
+
+A **webes felületen**: az Áttekintésen egy *Lidl Pontok* kártya mutatja az
+egyenleget és a legközelebbi lejáratot, a részletes bontás (lejárati idővonal,
+havi gyűjtés, jutalmak) pedig a **Kimutatások → Lidl Pontok** szakaszban van.
 
 Az **érvényesség** a Lidl FIFO-szabálya szerint számol (mindig a korábban
 szerzett pont fogy el először), ezért a mostani egyenleg a legutóbbi
@@ -293,6 +297,10 @@ kötegekből áll: a parancs kiírja, melyik hónapban mennyi pont jár le, és
 hogy a legrégebbi kötegekből mennyi fogyott már el. A még jóvá nem írt
 (függő) pont lejárata a vásárlás napja + 24 hónap, ezért „(becsült)”
 jelzést kap a jóváírásig.
+
+A felület **nem kérdezi le az API-t minden oldalletöltésnél**: a pillanatkép
+(`data/points.json`) a nyugták letöltésekor frissül automatikusan (napi
+ütemezéssel vagy kézzel), illetve a kártya „Frissítés” gombjával.
 
 > **Fontos:** a nyugtákból csak a **szerzett (bruttó)** pont számolható. A
 > beváltott jutalmak, levonások és visszavonások nem látszanak a nyugtákon,

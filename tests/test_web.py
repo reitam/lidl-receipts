@@ -344,6 +344,24 @@ class WebTestCase(unittest.TestCase):
         self.assertIn("NEM ADÓÜGYI BIZONYLAT", preview.text)
 
     @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
+    def test_points_panels_from_snapshot(self) -> None:
+        from lidl.points import SNAPSHOT_FILENAME, build_snapshot, save_snapshot
+
+        snapshot = build_snapshot(
+            {"availablePoints": 7209, "storeId": "HU0353", "rewards": []}, self.receipts
+        )
+        save_snapshot(self.data_dir / SNAPSHOT_FILENAME, snapshot)
+        client, _auth = self.client()
+
+        dashboard = client.get("/").text
+        self.assertIn("Lidl Pontok", dashboard)
+        self.assertIn("7\u00a0209 pont", dashboard)
+
+        reports = client.get("/reports").text
+        self.assertIn("Lidl Pontok", reports)
+        self.assertIn("Frissítve:", reports)
+
+    @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
     def test_jpg_is_generated_on_demand(self) -> None:
         target = self.store.jpg_path(self.receipts[0])
         target.parent.mkdir(parents=True, exist_ok=True)

@@ -15,12 +15,16 @@ if str(ROOT) not in sys.path:
 from lidl.api import ApiError, LidlClient  # noqa: E402
 from lidl.auth import TokenStore  # noqa: E402
 from lidl.points import (  # noqa: E402
+    SNAPSHOT_FILENAME,
+    build_snapshot,
     earned_stats,
     expiry_batches,
     latest_store_code,
+    load_snapshot,
     points_model,
     remaining_expiries,
     reward_rows,
+    save_snapshot,
 )
 
 
@@ -104,6 +108,40 @@ class StoreAndRewardsTests(unittest.TestCase):
         rows = reward_rows(model)
         self.assertEqual([row["id"] for row in rows], ["C", "A"])
         self.assertEqual(rows[0]["points"], 240)
+
+
+class SnapshotTests(unittest.TestCase):
+    def test_build_and_roundtrip(self) -> None:
+        receipts = [make_receipt("2026-07-02", 48, True, "2028-07-01T00:00:00Z")]
+        model = {
+            "availablePoints": 40,
+            "storeId": "HU0353",
+            "rewards": [
+                {"points": 240, "summary": "Aprító", "discountTitle": "-40%", "id": "R1"}
+            ],
+        }
+        snapshot = build_snapshot(model, receipts)
+        self.assertEqual(snapshot["balance"], 40)
+        self.assertEqual(snapshot["store_id"], "HU0353")
+        self.assertEqual(snapshot["earned"]["total"], 48)
+        self.assertEqual(snapshot["expiry"]["months"][0]["points"], 40)
+        self.assertEqual(snapshot["rewards"][0]["title"], "Aprító")
+        self.assertIn("updated_at", snapshot)
+
+        with tempfile.TemporaryDirectory(prefix="lidl-snapshot-") as tmp:
+            path = Path(tmp) / SNAPSHOT_FILENAME
+            save_snapshot(path, snapshot)
+            loaded = load_snapshot(path)
+        self.assertEqual(loaded, snapshot)
+
+    def test_load_missing_and_broken(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="lidl-snapshot-") as tmp:
+            path = Path(tmp) / SNAPSHOT_FILENAME
+            self.assertEqual(load_snapshot(path), {})
+            path.write_text("{ ez nem json", encoding="utf-8")
+            self.assertEqual(load_snapshot(path), {})
+            path.write_text('["lista"]', encoding="utf-8")
+            self.assertEqual(load_snapshot(path), {})
 
 
 class ExpiryTests(unittest.TestCase):

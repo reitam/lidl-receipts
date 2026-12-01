@@ -14,13 +14,18 @@ jóváírható-e:
 
 from __future__ import annotations
 
+import json
+import os
 from collections import defaultdict
+from datetime import datetime
+from pathlib import Path
 from typing import Iterable
 
 from .receipt import receipt_datetime
 
 MODULE_NAME = "collectingModel"
 MODULE_VERSION = 1
+SNAPSHOT_FILENAME = "points.json"
 
 
 def points_model(receipt: dict) -> dict:
@@ -199,3 +204,61 @@ def remaining_expiries(batches: list[dict], balance: int) -> dict:
         "remaining": sum(item["points"] for item in remaining),
         "months": [grouped[key] for key in sorted(grouped)],
     }
+
+
+def load_points_receipts(receipts_dir: Path) -> list[dict]:
+    """Csak a pont-számításhoz kellő mezők (gyors, nem bővíti a nyugtákat)."""
+    rows: list[dict] = []
+    for path in sorted(Path(receipts_dir).glob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        model = data.get("collectingModel")
+        if not isinstance(model, dict):
+            continue
+        rows.append(
+            {
+                "date": data.get("date"),
+                "store": data.get("store") or {},
+                "collectingModel": model,
+            }
+        )
+    return rows
+
+
+def build_snapshot(model: dict, receipts: Iterable[dict], moment: datetime | None = None) -> dict:
+    """A felületnek elmentett pillanatkép (egy adag API-hívásból)."""
+    balance = int(model.get("availablePoints") or 0)
+    stats = earned_stats(receipts)
+    plan = remaining_expiries(expiry_batches(receipts), balance)
+    return {
+        "updated_at": (moment or datetime.now()).strftime("%Y-%m-%d %H:%M:%S"),
+        "balance": balance,
+        "store_id": str(model.get("storeId") or ""),
+        "rewards": reward_rows(model),
+        "earned": stats,
+        "expiry": plan,
+    }
+
+
+def save_snapshot(path: Path, snapshot: dict) -> None:
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(snapshot, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def load_snapshot(path: Path) -> dict:
+    """A mentett pillanatkép; üres dict, ha még nincs vagy hibás."""
+    path = Path(path)
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
