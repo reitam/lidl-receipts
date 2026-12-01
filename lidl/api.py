@@ -214,6 +214,7 @@ def fetch_all(
     downloaded = 0
     skipped = 0
     errors: list[tuple[str, str]] = []
+    new_ids: list[str] = []
 
     for index, summary in enumerate(tickets, 1):
         ticket_id = str(summary.get("id") or "")
@@ -231,6 +232,7 @@ def fetch_all(
             tmp.write_text(json.dumps(detail, indent=2, ensure_ascii=False), encoding="utf-8")
             os.replace(tmp, path)
             downloaded += 1
+            new_ids.append(ticket_id)
         except Exception as exc:  # egy hibás nyugta ne állítsa meg az egészet
             errors.append((ticket_id, str(exc)))
         if index % 10 == 0 or index == len(tickets):
@@ -243,6 +245,7 @@ def fetch_all(
         "downloaded": downloaded,
         "skipped": skipped,
         "errors": errors,
+        "new_ids": new_ids,
     }
 
 

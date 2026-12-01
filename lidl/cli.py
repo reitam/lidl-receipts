@@ -120,6 +120,39 @@ def _fetch_once(args: argparse.Namespace) -> dict:
     )
 
 
+def _render_receipts_by_id(
+    ids: list[str], country: str, quality: int = 90
+) -> dict:
+    """Csak a megadott (frissen letöltött) nyugták PDF-jeit készíti el."""
+    from .api import safe_id
+
+    rows: list[dict] = []
+    for ticket_id in ids:
+        path = receipts_dir(country) / f"{safe_id(ticket_id)}.json"
+        try:
+            rows.append(json.loads(path.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            continue
+    if not rows:
+        return {"done": 0, "skipped": 0, "errors": []}
+    enrich_receipts(rows)
+    stats = render_receipts(
+        rows,
+        OUTPUT_DIR,
+        formats=("pdf",),
+        force=False,
+        logo_cache_dir=DATA_DIR,
+        quality=quality,
+    )
+    print(
+        f"  PDF: {stats['done']} elkészült, {stats['skipped']} kihagyva, "
+        f"{len(stats['errors'])} hiba"
+    )
+    for receipt_id, error in stats["errors"][:5]:
+        print(f"  - {receipt_id}: {error}")
+    return stats
+
+
 def cmd_fetch(args: argparse.Namespace) -> int:
     try:
         stats = _fetch_once(args)
@@ -141,6 +174,10 @@ def cmd_fetch(args: argparse.Namespace) -> int:
         print(f"Hibás nyugták:         {len(stats['errors'])}")
         for ticket_id, error in stats["errors"][:10]:
             print(f"  - {ticket_id}: {error}")
+    new_ids = stats.get("new_ids") or []
+    if new_ids and not getattr(args, "no_render", False):
+        print(f"\nPDF renderelése {len(new_ids)} új nyugtához...")
+        _render_receipts_by_id(new_ids, args.country, quality=getattr(args, "quality", 90))
     try:
         snapshot = refresh_points_snapshot(args.country)
     except (AuthError, ApiError) as exc:
@@ -422,6 +459,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-auto-login",
         action="store_true",
         help="Lejárt token esetén ne indítson automatikus bejelentkezést",
+    )
+    fetch.add_argument(
+        "--no-render",
+        action="store_true",
+        help="Ne készítse el az új nyugták PDF-jeit (csak a JSON töltődjön le)",
     )
     fetch.set_defaults(func=cmd_fetch)
 

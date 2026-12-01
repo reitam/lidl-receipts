@@ -159,9 +159,15 @@ teljes letöltés.
 Ez három dolgot csinál:
 
 1. **fetch** – letölti az összes nyugtát, amit a Lidl fiókodban talál
-   (inkrementálisan: ami már megvan, azt kihagyja),
-2. **render** – minden nyugtából PDF-et készít a `nyugtak\<év>\` mappába,
+   (inkrementálisan: ami már megvan, azt kihagyja), és a **frissen letöltött**
+   nyugták PDF-jét rögtön el is készíti,
+2. **render** – a többi (korábban letöltött, de PDF nélküli) nyugtából is
+   PDF-et készít a `nyugtak\<év>\` mappába,
 3. **export** – elkészíti az Excel/CSV jegyzéket.
+
+A napi delta letöltés (`.\lidl.cmd fetch`, illetve a felületen az „Új nyugták
+letöltése”) is elkészíti az új nyugták PDF-jeit; ha csak a JSON kell, tedd
+mellé a `--no-render` kapcsolót.
 
 A letöltés nyugtánként egy kérést indít, ezért 100 nyugta kb. 1–2 perc. A
 végén összefoglalót ír ki (letöltve / kihagyva / hibák).
@@ -346,7 +352,8 @@ Ha valamit mégis újra akarsz tölteni, illetve újrarenderelni:
 |---|---|
 | `.\lidl.cmd login` | Bejelentkezés böngészőben |
 | `.\lidl.cmd login --force` | Új token kérése (lejárt token esetén) |
-| `.\lidl.cmd fetch` | Nyugták letöltése (csak az újakat) |
+| `.\lidl.cmd fetch` | Nyugták letöltése (csak az újakat) + a PDF-jeik |
+| `.\lidl.cmd fetch --no-render` | Csak a JSON töltődjön le, PDF nélkül |
 | `.\lidl.cmd fetch --limit 3` | Csak az első 3 nyugta (teszthez) |
 | `.\lidl.cmd render` | PDF-ek elkészítése a hiányzókból |
 | `.\lidl.cmd render --format both` | PDF és JPG is |
