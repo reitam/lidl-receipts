@@ -105,9 +105,6 @@
             <label for="pasted">Callback URL vagy kód</label>
             <textarea id="pasted" name="pasted" rows="2" placeholder="com.lidlplus.app://callback?code=..." style="width:100%;">{{ pasted or '' }}</textarea>
           </div>
-          <div class="btn-row" style="margin-top:8px;">
-            <button class="btn" type="button" id="paste-callback">Beillesztés a vágólapról</button>
-          </div>
 
           <h3 style="margin-top:16px;">5. Fejezd be a bejelentkezést</h3>
           <p>Ellenőrizd, hogy a callback URL bekerült a fenti mezőbe, majd:</p>
@@ -149,20 +146,6 @@ document.getElementById('copy-url')?.addEventListener('click', async () => {
   } catch (error) {
     field.select();
     document.execCommand('copy');
-  }
-});
-
-document.getElementById('paste-callback')?.addEventListener('click', async () => {
-  const field = document.getElementById('pasted');
-  if (!field) return;
-  try {
-    const text = await navigator.clipboard.readText();
-    if (!text) throw new Error('üres vágólap');
-    field.value = text;
-    field.focus();
-  } catch (error) {
-    field.focus();
-    alert('A vágólap nem olvasható ebben a böngészőben. Illeszd be kézzel (Ctrl+V).');
   }
 });
 </script>

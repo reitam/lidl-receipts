@@ -66,9 +66,8 @@ Ha kész, ezt írja ki: `Kész. Következő lépés: ...`
    **Copy** → **Copy link address** (Chrome magyarul: **Hivatkozás
    címének másolása**). Ha nem találod, a sor **Headers → Request URL**
    mezőjéből is kimásolhatod.
-7. Illeszd be a **Callback URL vagy kód** mezőbe (a **Beillesztés a
-   vágólapról** gomb is működik), és nyomd meg a **Bejelentkezés
-   befejezése** gombot.
+7. Illeszd be a **Callback URL vagy kód** mezőbe, és nyomd meg a
+   **Bejelentkezés befejezése** gombot.
 
 ![A callback kérés a DevTools Network fülén](lidl/web/static/login-network.png)
 
