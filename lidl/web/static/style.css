@@ -112,16 +112,16 @@ h2 { font-size: 1.05rem; margin: 0 0 4px; }
   align-items: center;
   justify-content: center;
   gap: 8px;
-  border: 1px solid var(--border);
-  background: #ffffff;
-  color: var(--text);
+  border: 1px solid #94a3b8;
+  background: #94a3b8;
+  color: #1e293b;
   border-radius: 10px;
   padding: 9px 13px;
   font-weight: 600;
   font-size: .9rem;
   text-decoration: none;
 }
-.btn:hover { background: #f1f5f9; text-decoration: none; }
+.btn:hover { background: #7f8ea3; border-color: #7f8ea3; text-decoration: none; }
 .btn:disabled, .btn.disabled { opacity: .45; cursor: not-allowed; pointer-events: none; }
 .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
 .btn.primary:hover { background: #0f172a; }
