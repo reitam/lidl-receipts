@@ -92,13 +92,22 @@
   <div class="panel-head">
     <div>
       <h2>Lidl Pontok</h2>
-      <p class="hint">Még nincs mentett pont-adat. A nyugták letöltésekor automatikusan frissül.</p>
+      <p class="hint">
+        {% if 'points' in actions %}
+        Még nincs mentett pont-adat. A nyugták letöltésekor automatikusan frissül.
+        {% else %}
+        A pont-lekérés ebben a futó verzióban még nem elérhető – indítsd újra az
+        alkalmazást (a kód csak újraindítással töltődik be).
+        {% endif %}
+      </p>
     </div>
+    {% if 'points' in actions %}
     <form method="post" action="/jobs/start" class="inline-form">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="action" value="points">
       <button class="btn small" {% if current_job %}disabled{% endif %}>Lekérés most</button>
     </form>
+    {% endif %}
   </div>
 </section>
 {% endif %}

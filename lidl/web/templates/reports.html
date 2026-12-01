@@ -75,12 +75,21 @@
         {% if points %}Frissítve: {{ points.updated_at }}{% else %}Még nincs mentett pont-adat – a nyugták letöltésekor automatikusan frissül.{% endif %}
       </p>
     </div>
+    {% if 'points' in actions %}
     <form method="post" action="/jobs/start" class="inline-form">
       <input type="hidden" name="csrf" value="{{ csrf }}">
       <input type="hidden" name="action" value="points">
       <button class="btn small" {% if current_job %}disabled{% endif %}>Frissítés</button>
     </form>
+    {% endif %}
   </div>
+
+  {% if not points and 'points' not in actions %}
+  <p class="hint">
+    A pont-lekérés ebben a futó verzióban még nem elérhető – indítsd újra az
+    alkalmazást (a kód csak újraindítással töltődik be).
+  </p>
+  {% endif %}
 
   {% if points %}
   <div class="cards three" style="margin:0 0 14px;">
