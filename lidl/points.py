@@ -117,3 +117,85 @@ def reward_rows(model: dict) -> list[dict]:
         )
     rows.sort(key=lambda row: row["points"])
     return rows
+
+
+def _plus_24_months(day: str) -> str:
+    """Becsült lejárat a még függőben lévő ponthoz (vásárlás + 24 hónap - 1 nap)."""
+    import calendar
+    from datetime import date, timedelta
+
+    try:
+        year, month, daynum = (int(part) for part in day[:10].split("-"))
+    except (TypeError, ValueError):
+        return ""
+    year += 2
+    daynum = min(daynum, calendar.monthrange(year, month)[1])
+    return (date(year, month, daynum) - timedelta(days=1)).isoformat()
+
+
+def expiry_batches(receipts: Iterable[dict]) -> list[dict]:
+    """Pont-kötegek lejárati sorrendben (a legkorábban lejáró elöl).
+
+    A jóváírt pontnál a ``pointsDate`` a lejárat; a még függőnél a vásárlás
+    napja + 24 hónap a becslés (a jóváírás után az API adja a pontos dátumot).
+    """
+    batches: list[dict] = []
+    for receipt in receipts:
+        model = points_model(receipt)
+        points = int(model.get("points") or 0)
+        if not model or points <= 0:
+            continue
+        stamp = str(model.get("pointsDate") or "")[:10]
+        moment = receipt_datetime(receipt)
+        if model.get("arePointsAvailable") and stamp:
+            expiry, estimated = stamp, False
+        else:
+            expiry, estimated = _plus_24_months(f"{moment:%Y-%m-%d}" if moment else ""), True
+        if not expiry:
+            continue
+        batches.append(
+            {
+                "date": f"{moment:%Y-%m-%d}" if moment else None,
+                "expiry": expiry,
+                "points": points,
+                "estimated": estimated,
+            }
+        )
+    batches.sort(key=lambda item: (item["expiry"], item["date"] or ""))
+    return batches
+
+
+def remaining_expiries(batches: list[dict], balance: int) -> dict:
+    """A mostani egyenleg lejárati bontása, FIFO szerint.
+
+    A Lidl a mindenkori egyenlegből mindig a **korábban szerzett** pontokat
+    használja fel először, ezért a megmaradt pont a legutóbb szerzett kötegek.
+    A számítás a legrégebbi kötegektől vonja le a hiányzó pontot.
+    """
+    total = sum(int(item["points"]) for item in batches)
+    drop = max(0, total - max(0, int(balance)))
+    remaining: list[dict] = []
+    for item in batches:
+        points = int(item["points"])
+        if drop >= points:
+            drop -= points
+            continue
+        remaining.append({**item, "points": points - drop})
+        drop = 0
+    grouped: dict[str, dict] = {}
+    for item in remaining:
+        month = item["expiry"][:7]
+        row = grouped.setdefault(
+            month, {"month": month, "points": 0, "expiry": item["expiry"], "estimated": False}
+        )
+        row["points"] += item["points"]
+        row["expiry"] = min(row["expiry"], item["expiry"])
+        row["estimated"] = row["estimated"] or bool(item["estimated"])
+    return {
+        "total_earned": total,
+        "balance": int(balance),
+        "dropped": max(0, total - int(balance)),
+        "surplus": max(0, int(balance) - total),
+        "remaining": sum(item["points"] for item in remaining),
+        "months": [grouped[key] for key in sorted(grouped)],
+    }

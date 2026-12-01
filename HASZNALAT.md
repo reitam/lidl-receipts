@@ -287,6 +287,13 @@ lejárati bontást és a jutalmak pontköltségét mutatja. A jóváírt pont a
 vásárlástól számított kb. 24 hónapig érvényes; az aznapi vásárlás pontja
 másnap válik felhasználhatóvá. (A webes felületen ez még nem jelenik meg.)
 
+Az **érvényesség** a Lidl FIFO-szabálya szerint számol (mindig a korábban
+szerzett pont fogy el először), ezért a mostani egyenleg a legutóbbi
+kötegekből áll: a parancs kiírja, melyik hónapban mennyi pont jár le, és
+hogy a legrégebbi kötegekből mennyi fogyott már el. A még jóvá nem írt
+(függő) pont lejárata a vásárlás napja + 24 hónap, ezért „(becsült)”
+jelzést kap a jóváírásig.
+
 > **Fontos:** a nyugtákból csak a **szerzett (bruttó)** pont számolható. A
 > beváltott jutalmak, levonások és visszavonások nem látszanak a nyugtákon,
 > ezért az **érvényes, felhasználható egyenleg mindig az API értéke**

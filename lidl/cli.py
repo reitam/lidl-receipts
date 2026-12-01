@@ -208,7 +208,13 @@ def cmd_all(args: argparse.Namespace) -> int:
 
 def cmd_points(args: argparse.Namespace) -> int:
     """Lidl Pontok: egyenleg az API-ból + statisztika a nyugtákból."""
-    from .points import earned_stats, latest_store_code, reward_rows
+    from .points import (
+        earned_stats,
+        expiry_batches,
+        latest_store_code,
+        remaining_expiries,
+        reward_rows,
+    )
 
     receipts = load_receipts(args.country)
     stats = earned_stats(receipts)
@@ -223,6 +229,10 @@ def cmd_points(args: argparse.Namespace) -> int:
         except (AuthError, ApiError) as exc:
             api_error = str(exc)
 
+    plan = remaining_expiries(
+        expiry_batches(receipts), balance if balance is not None else stats["total"]
+    )
+
     if args.json:
         print(
             json.dumps(
@@ -230,6 +240,7 @@ def cmd_points(args: argparse.Namespace) -> int:
                     "balance": balance,
                     "api_error": api_error,
                     "earned": stats,
+                    "expiry": plan,
                     "rewards": rewards,
                 },
                 ensure_ascii=False,
@@ -267,14 +278,33 @@ def cmd_points(args: argparse.Namespace) -> int:
         print(f"  Különbség:         {num(balance - stats['total'])} (az API több pontot mutat)")
         print("    (valószínűleg olyan nyugta, ami még nincs letöltve)")
     print()
+    if plan["months"]:
+        if balance is not None:
+            print("Érvényesség (a mostani egyenlegre, FIFO szerint):")
+        else:
+            print("Érvényesség (az összes szerzett pontra, ha nem használtál volna el):")
+        for row in plan["months"]:
+            mark = "  (becsült)" if row["estimated"] else ""
+            print(
+                f"  {row['month']}   {num(row['points']):>8} pont"
+                f"   ({row['expiry']}-ig){mark}"
+            )
+        first = plan["months"][0]
+        print(f"  Legközelebb lejár: {first['expiry']} – {num(first['points'])} pont")
+        if plan["dropped"]:
+            print(
+                f"  A legrégebbi kötegekből már felhasználva/lejárt: "
+                f"{num(plan['dropped'])} pont"
+            )
+        if plan["surplus"]:
+            print(
+                f"  Az egyenleg {num(plan['surplus'])} ponttal több a nyugtákból "
+                "számoltnál (pl. üdvözlő pont)."
+            )
+        print()
     print("Havi bontás:")
     for row in stats["monthly"]:
         print(f"  {row['month']}   {num(row['points']):>9} pont ({row['receipts']} nyugta)")
-    if stats["expiring"]:
-        print()
-        print("Lejárat (a jóváírt pontok):")
-        for row in stats["expiring"]:
-            print(f"  {row['month']}   {num(row['points']):>9} pont")
     if stats["pending_dates"]:
         print()
         print("Függőben, jóváírás napja:")

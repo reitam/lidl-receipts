@@ -14,7 +14,14 @@ if str(ROOT) not in sys.path:
 
 from lidl.api import ApiError, LidlClient  # noqa: E402
 from lidl.auth import TokenStore  # noqa: E402
-from lidl.points import earned_stats, latest_store_code, points_model, reward_rows  # noqa: E402
+from lidl.points import (  # noqa: E402
+    earned_stats,
+    expiry_batches,
+    latest_store_code,
+    points_model,
+    remaining_expiries,
+    reward_rows,
+)
 
 
 def make_receipt(day: str, points: int, available: bool, stamp: str, store: str = "HU0353") -> dict:
@@ -97,6 +104,48 @@ class StoreAndRewardsTests(unittest.TestCase):
         rows = reward_rows(model)
         self.assertEqual([row["id"] for row in rows], ["C", "A"])
         self.assertEqual(rows[0]["points"], 240)
+
+
+class ExpiryTests(unittest.TestCase):
+    def test_pending_expiry_is_estimated_from_purchase_date(self) -> None:
+        receipts = [
+            make_receipt("2026-07-02", 48, True, "2028-07-01T00:00:00Z"),
+            make_receipt("2026-11-12", 110, False, "2026-11-13T00:00:00Z"),
+        ]
+        batches = expiry_batches(receipts)
+        self.assertEqual([batch["expiry"] for batch in batches], ["2028-07-01", "2028-11-11"])
+        self.assertFalse(batches[0]["estimated"])
+        self.assertTrue(batches[1]["estimated"])
+
+    def test_batches_ignore_zero_points(self) -> None:
+        receipts = [make_receipt("2026-07-02", 0, True, "2028-07-01T00:00:00Z")]
+        self.assertEqual(expiry_batches(receipts), [])
+
+    def test_fifo_trim_keeps_the_newest_points(self) -> None:
+        receipts = [
+            make_receipt("2026-07-02", 48, True, "2028-07-01T00:00:00Z"),
+            make_receipt("2026-08-02", 100, True, "2028-08-01T00:00:00Z"),
+            make_receipt("2026-09-02", 200, True, "2028-09-01T00:00:00Z"),
+        ]
+        plan = remaining_expiries(expiry_batches(receipts), 150)
+        self.assertEqual(plan["total_earned"], 348)
+        self.assertEqual(plan["dropped"], 198)
+        self.assertEqual(plan["remaining"], 150)
+        self.assertEqual(
+            [(row["month"], row["points"]) for row in plan["months"]], [("2028-09", 150)]
+        )
+
+    def test_balance_above_earned_is_surplus(self) -> None:
+        receipts = [make_receipt("2026-07-02", 100, True, "2028-07-01T00:00:00Z")]
+        plan = remaining_expiries(expiry_batches(receipts), 150)
+        self.assertEqual(plan["dropped"], 0)
+        self.assertEqual(plan["surplus"], 50)
+        self.assertEqual(plan["remaining"], 100)
+
+    def test_empty_plan(self) -> None:
+        plan = remaining_expiries([], 0)
+        self.assertEqual(plan["months"], [])
+        self.assertEqual(plan["remaining"], 0)
 
 
 class FakeResponse:
