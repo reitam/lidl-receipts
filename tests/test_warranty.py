@@ -1,0 +1,70 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+from lidl.warranty import build_warranty_rows, classify_item
+
+KNIFE_HTML = """<html><body><pre>
+<span class="purchase_list">
+<span id="purchase_list_line_1" class="article" data-art-id="0544981" data-art-quantity="1" data-unit-price="1499,00" data-tax-type="A" data-art-description="HÚSKÉS KÉS">HÚSKÉS KÉS 1499  A00</span>
+</span>
+</pre></body></html>"""
+
+
+class ClassifyItemTests(unittest.TestCase):
+    def test_huskes_kes_is_recognized(self) -> None:
+        result = classify_item("HÚSKÉS KÉS")
+        self.assertIsNotNone(result)
+        interpretation, confidence, category = result
+        self.assertEqual(interpretation, "Konyhai kés")
+        self.assertEqual(confidence, "Biztos")
+        self.assertEqual(category, "Kéziszerszám")
+
+    def test_plain_knife_is_recognized(self) -> None:
+        for name in ("KÉS", "KÉSEK", "KÉS 20 CM"):
+            with self.subTest(name=name):
+                result = classify_item(name)
+                self.assertIsNotNone(result)
+                self.assertEqual(result[0], "Kés")
+
+    def test_keszlet_abbreviations_are_not_knives(self) -> None:
+        cases = {
+            "FAFÚRÓ KÉS": "Fafúrókészlet",
+            "SPAKLI KÉS": "Spakli",
+            "KAMPÓ KÉSZ": "Kampókészlet",
+        }
+        for name, expected in cases.items():
+            with self.subTest(name=name):
+                result = classify_item(name)
+                self.assertIsNotNone(result)
+                self.assertEqual(result[0], expected)
+
+    def test_keszlet_words_do_not_match_knife_rule(self) -> None:
+        for name in ("BITKÉSZLET", "ECSETKÉSZL", "VÁGÓKÉSZL", "MUNKKESZTY"):
+            with self.subTest(name=name):
+                result = classify_item(name)
+                if result is not None:
+                    self.assertNotEqual(result[0], "Kés")
+
+
+class BuildWarrantyRowsTests(unittest.TestCase):
+    def test_huskes_kes_appears_in_warranty_rows(self) -> None:
+        receipt = {
+            "id": "RX-KES-001",
+            "date": "2026-12-04T10:00:00",
+            "htmlPrintedReceipt": KNIFE_HTML,
+            "store": {"name": "Lidl Budapest"},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            rows = build_warranty_rows([receipt], Path(directory))
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["original"], "HÚSKÉS KÉS")
+        self.assertEqual(row["interpretation"], "Konyhai kés")
+        self.assertEqual(row["article_id"], "0544981")
+        self.assertEqual(row["price"], 1499.0)
+        self.assertEqual(row["status"], "Aktív")
+
+
+if __name__ == "__main__":
+    unittest.main()
