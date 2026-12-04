@@ -25,7 +25,7 @@ from fastapi.templating import Jinja2Templates
 
 from .. import __version__, config
 from ..auth import AuthError, TokenStore, refresh_access_token
-from ..jobs import ACTIONS, JobManager
+from ..jobs import ACTIONS, SYNC_ACTIONS, JobManager
 from ..notify import send as send_notify
 from ..receipt import receipt_datetime, receipt_total
 from ..receipt import store_name as receipt_store_name
@@ -546,7 +546,15 @@ def create_app(
                 }
             )
         job_obj = manager.current() or (manager.get(job) if job else None)
-        history = manager.history(1)
+        history = manager.history(50)
+        last_sync = next(
+            (
+                item
+                for item in history
+                if item.action in SYNC_ACTIONS and item.status == "done"
+            ),
+            None,
+        )
         return page(
             request,
             "dashboard.html",
@@ -556,6 +564,7 @@ def create_app(
             points=store.points_snapshot(),
             job=job_obj,
             last_job=history[0] if history else None,
+            last_sync=last_sync,
             actions=ACTIONS,
             now=datetime.now(),
         )

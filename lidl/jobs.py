@@ -58,6 +58,9 @@ ACTIONS: dict[str, dict] = {
     },
 }
 
+# Ezek a műveletek töltenek le/szinkronizálnak nyugtákat.
+SYNC_ACTIONS = frozenset({"fetch", "fetch-full", "all"})
+
 
 @dataclass
 class Job:

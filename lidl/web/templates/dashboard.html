@@ -42,9 +42,9 @@
     <small>papír-hű másolat</small>
   </div>
   <div class="card stat">
-    <span>Utolsó letöltés</span>
-    <strong style="font-size:.98rem;">{{ stats.last_fetch|ts }}</strong>
-    <small>{{ 'Ütemezve' if settings.schedule.enabled else 'Kézi' }}</small>
+    <span>Utolsó sikeres szinkron</span>
+    <strong style="font-size:.98rem;">{{ last_sync.finished_iso[:16] if last_sync else '—' }}</strong>
+    <small>{% if last_sync %}{{ 'ütemezett' if last_sync.source == 'schedule' else 'kézi' }}{% else %}még nem futott{% endif %}{% if stats.last_fetch %} · új nyugta: {{ stats.last_fetch|ts }}{% endif %}</small>
   </div>
 </section>
 

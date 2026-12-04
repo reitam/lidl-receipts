@@ -8,6 +8,7 @@ import sys
 import tempfile
 import time
 import unittest
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -338,11 +339,60 @@ class WebTestCase(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, path)
         health = client.get("/health").json()
         self.assertEqual(health["receipts"], 3)
-        self.assertEqual(health["version"], "2.4.0")
+        self.assertEqual(health["version"], "2.4.1")
         self.assertIn("JPG letöltése", client.get("/receipts/T1").text)
         preview = client.get("/receipts/T1/preview")
         self.assertIn("BIZONYLAT MÁSOLAT", preview.text)
         self.assertIn("NEM ADÓÜGYI BIZONYLAT", preview.text)
+
+    @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
+    def test_dashboard_last_sync_uses_last_successful_sync_job(self) -> None:
+        started = datetime(2026, 12, 4, 20, 0, 3).timestamp()
+        finished = datetime(2026, 12, 4, 20, 0, 11).timestamp()
+        jobs = [
+            {
+                "id": "failed-sync",
+                "action": "fetch",
+                "label": "Napi szinkron",
+                "source": "schedule",
+                "status": "error",
+                "returncode": 1,
+                "started_at": finished + 120,
+                "finished_at": finished + 128,
+            },
+            {
+                "id": "warranty-later",
+                "action": "warranty",
+                "label": "Garancia kimutatás",
+                "source": "manual",
+                "status": "done",
+                "returncode": 0,
+                "started_at": finished + 60,
+                "finished_at": finished + 66,
+            },
+            {
+                "id": "sync-ok",
+                "action": "fetch",
+                "label": "Napi szinkron",
+                "source": "schedule",
+                "status": "done",
+                "returncode": 0,
+                "started_at": started,
+                "finished_at": finished,
+            },
+        ]
+        (self.data_dir / "jobs.json").write_text(
+            json.dumps(jobs), encoding="utf-8"
+        )
+        manager = JobManager(
+            self.data_dir, self.output_dir, settings_loader=lambda: self.settings
+        )
+        app = create_app(self.store, manager, Auth(), lambda: self.settings, None)
+        page = TestClient(app).get("/").text
+        self.assertIn("Utolsó sikeres szinkron", page)
+        self.assertIn("2026-12-04 20:00", page)
+        self.assertIn("ütemezett", page)
+        self.assertNotIn("Utolsó letöltés", page)
 
     @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
     def test_warranty_rules_page(self) -> None:
