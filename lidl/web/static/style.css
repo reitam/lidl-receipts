@@ -90,6 +90,7 @@ h2 { font-size: 1.05rem; margin: 0 0 4px; }
   border-radius: var(--radius);
   padding: 16px 18px;
   box-shadow: var(--shadow);
+  min-width: 0;
 }
 .stat span {
   display: block;

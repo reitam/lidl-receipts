@@ -323,6 +323,7 @@ class WebTestCase(unittest.TestCase):
             "/items?group=month&q=sarokc",
             "/reports",
             "/reports/warranty",
+            "/reports/warranty/szabalyok",
             "/settings",
             "/auth",
             "/jobs",
@@ -337,11 +338,29 @@ class WebTestCase(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, path)
         health = client.get("/health").json()
         self.assertEqual(health["receipts"], 3)
-        self.assertEqual(health["version"], "2.3.1")
+        self.assertEqual(health["version"], "2.4.0")
         self.assertIn("JPG letöltése", client.get("/receipts/T1").text)
         preview = client.get("/receipts/T1/preview")
         self.assertIn("BIZONYLAT MÁSOLAT", preview.text)
         self.assertIn("NEM ADÓÜGYI BIZONYLAT", preview.text)
+
+    @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
+    def test_warranty_rules_page(self) -> None:
+        client, _auth = self.client()
+        page = client.get("/reports/warranty/szabalyok")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Műszaki garancia – szabályrendszer", page.text)
+        self.assertIn("Specifikus szabályok", page.text)
+        self.assertIn("Általános szabályok", page.text)
+        self.assertIn("Késélező", page.text)
+        self.assertIn("Konyhai kés", page.text)
+        self.assertIn("furesz", page.text)
+        self.assertIn("csiszolo?pa", page.text)
+        self.assertIn("pizsama", page.text)
+        self.assertIn("Keresés a szabályok között", page.text)
+
+        warranty = client.get("/reports/warranty")
+        self.assertIn('href="/reports/warranty/szabalyok"', warranty.text)
 
     @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
     def test_points_panels_from_snapshot(self) -> None:

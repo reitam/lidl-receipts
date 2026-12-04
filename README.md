@@ -37,7 +37,8 @@ vagy személyes adat).
   vonalkóddal és a papír lábléccel; opcionálisan JPG is.
 - **Excel/CSV jegyzék** – nyugták és tételek, havi összesítővel.
 - **Garancia-kimutatás** – a műszaki/szerszám jellegű tételek 3 éves
-  garanciával, aktív/lejárt bontásban.
+  garanciával, aktív/lejárt bontásban, a besorolási szabályok külön, kereshető
+  felületi oldalával.
 - **Webes felület** – áttekintés, kereshető nyugtalista (a tételek között is),
   nyugta-előnézet, PDF/JPG/JSON letöltés, **tételkereső Food / Non Food
   bontással és éves/havi összesítővel**, riportok, futásnapló, beállítások.

@@ -190,6 +190,8 @@ _BROAD_RULES = [
     _r(r"hoszivattyu|kazan|vizmelegito|legkondi|legtisztito|szellozteto", "Háztartási gép", "Valószínű", "Háztartási gép"),
 ]
 
+_CLOTHING_PREFIXES = ("f ", "ff ", "l ", "n ", "gy ", "gyermek ")
+
 _CLOTHING_KEYWORDS = [
     "pizsama", "zokni", "triko", "nadrag", "dzseki", "kapucni", "papucs",
     "bakancs", "boxer", "melle", "felso", "also", "haloing", "rovnad",
@@ -199,9 +201,55 @@ _CLOTHING_KEYWORDS = [
 
 def _is_clothing(name: str) -> bool:
     n = _norm(name)
-    if n.startswith(("f ", "ff ", "l ", "n ", "gy ", "gyermek ")):
+    if n.startswith(_CLOTHING_PREFIXES):
         return True
     return any(keyword in n for keyword in _CLOTHING_KEYWORDS)
+
+
+def _rule_rows(rules) -> list[dict]:
+    return [
+        {
+            "pattern": pattern.pattern,
+            "interpretation": interpretation,
+            "confidence": confidence,
+            "category": category,
+        }
+        for pattern, interpretation, confidence, category in rules
+    ]
+
+
+def rule_catalog() -> dict:
+    """A felületen megjeleníthető, olvasható szabálykatalógus."""
+    specific = _rule_rows(_SPECIFIC_RULES)
+    broad = _rule_rows(_BROAD_RULES)
+    pre_excludes = [pattern.pattern for pattern, _, _, _ in _PRE_EXCLUDES]
+    excludes = [pattern.pattern for pattern, _, _, _ in _EXCLUDES]
+    clothing = {
+        "prefixes": [prefix.strip().upper() for prefix in _CLOTHING_PREFIXES],
+        "keywords": list(_CLOTHING_KEYWORDS),
+    }
+    return {
+        "specific": specific,
+        "broad": broad,
+        "pre_excludes": pre_excludes,
+        "excludes": excludes,
+        "clothing": clothing,
+        "counts": {
+            "specific": len(specific),
+            "broad": len(broad),
+            "pre_excludes": len(pre_excludes),
+            "excludes": len(excludes),
+            "clothing": len(clothing["prefixes"]) + len(clothing["keywords"]),
+            "total": (
+                len(specific)
+                + len(broad)
+                + len(pre_excludes)
+                + len(excludes)
+                + len(clothing["prefixes"])
+                + len(clothing["keywords"])
+            ),
+        },
+    }
 
 
 def classify_item(name: str) -> tuple[str, str, str] | None:

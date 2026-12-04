@@ -30,7 +30,7 @@ from ..notify import send as send_notify
 from ..receipt import receipt_datetime, receipt_total
 from ..receipt import store_name as receipt_store_name
 from ..scheduler import Scheduler, next_run_at
-from ..warranty import export_warranty_excel, load_overrides, save_overrides
+from ..warranty import export_warranty_excel, load_overrides, rule_catalog, save_overrides
 from .data import ReceiptStore, format_amount
 from .live import (
     LIVE_COOKIE,
@@ -771,6 +771,15 @@ def create_app(
             active_count=sum(1 for row in rows if row["status"] == "Aktív"),
             status=status if status in ("active", "expired", "all") else "all",
             q=q,
+        )
+
+    @app.get("/reports/warranty/szabalyok", response_class=HTMLResponse)
+    def warranty_rules_page(request: Request):
+        return page(
+            request,
+            "warranty_rules.html",
+            active="reports",
+            catalog=rule_catalog(),
         )
 
     @app.post("/reports/warranty/{key}/interpretation")

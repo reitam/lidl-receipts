@@ -271,7 +271,8 @@ A felület:
   nyugta-végösszegekből indul, a Food / Non Food oszlopokat a tételek
   arányában osztja el.
 - **Kimutatások** – jegyzék, garancia (aktív/lejárt, kereshető),
-  Excel/CSV letöltéssel.
+  Excel/CSV letöltéssel; a garancia oldalról nyílik a besorolási
+  szabályrendszer kereshető, olvasható listája.
 - **Futások** – az utolsó 50 feladat naplóval.
 - **Lidl fiók** – bejelentkezés a callback URL beillesztésével.
 - **Beállítások** – napi ütemezés, ntfy értesítés.

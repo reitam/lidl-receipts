@@ -2,7 +2,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from lidl.warranty import build_warranty_rows, classify_item
+from lidl.warranty import build_warranty_rows, classify_item, rule_catalog
 
 KNIFE_HTML = """<html><body><pre>
 <span class="purchase_list">
@@ -45,6 +45,38 @@ class ClassifyItemTests(unittest.TestCase):
                 result = classify_item(name)
                 if result is not None:
                     self.assertNotEqual(result[0], "Kés")
+
+
+class RuleCatalogTests(unittest.TestCase):
+    def test_catalog_contains_all_rule_groups(self) -> None:
+        catalog = rule_catalog()
+        self.assertGreater(catalog["counts"]["specific"], 0)
+        self.assertGreater(catalog["counts"]["broad"], 0)
+        self.assertGreater(catalog["counts"]["excludes"], 0)
+        self.assertGreater(catalog["counts"]["pre_excludes"], 0)
+        self.assertGreater(catalog["counts"]["clothing"], 0)
+
+    def test_catalog_rows_have_display_fields(self) -> None:
+        catalog = rule_catalog()
+        for group in ("specific", "broad"):
+            for row in catalog[group]:
+                self.assertEqual(
+                    set(row),
+                    {"pattern", "interpretation", "confidence", "category"},
+                )
+                self.assertTrue(row["pattern"])
+                self.assertTrue(row["interpretation"])
+                self.assertIn(row["confidence"], ("Biztos", "Valószínű", "Bizonytalan"))
+
+    def test_catalog_contains_known_rules(self) -> None:
+        catalog = rule_catalog()
+        specific = {row["pattern"] for row in catalog["specific"]}
+        broad = {row["pattern"] for row in catalog["broad"]}
+        self.assertIn("keselezo", specific)
+        self.assertIn("huskes|konyhakes|pecsenyekes|szakacskes|zoldsegkes", specific)
+        self.assertIn("furesz", broad)
+        self.assertIn("csiszolo?pa", catalog["excludes"])
+        self.assertIn("pizsama", catalog["clothing"]["keywords"])
 
 
 class BuildWarrantyRowsTests(unittest.TestCase):

@@ -1,0 +1,241 @@
+{% extends "base.html" %}
+{% block title %}Garancia szabályrendszer · Lidl nyugták{% endblock %}
+
+{% block content %}
+<p class="hint" style="margin-bottom:6px;"><a href="/reports/warranty">← Vissza a garancia táblához</a></p>
+<h1>Műszaki garancia – szabályrendszer</h1>
+<p class="sub">
+  {{ catalog.counts.total }} szabály és kizárás ·
+  {{ catalog.counts.specific }} specifikus ·
+  {{ catalog.counts.broad }} általános ·
+  {{ catalog.counts.pre_excludes }} elő-kizárás ·
+  {{ catalog.counts.excludes }} kizárás
+</p>
+
+<div class="btn-row" style="margin-bottom:14px;">
+  <a class="btn small" href="#mukodes">Működés</a>
+  <a class="btn small" href="#specifikus">Specifikus szabályok</a>
+  <a class="btn small" href="#altalanos">Általános szabályok</a>
+  <a class="btn small" href="#kizarasok">Kizárások</a>
+  <a class="btn small" href="#ruhazat">Ruházat</a>
+</div>
+
+<div class="panel">
+  <div class="field">
+    <label for="rule-filter">Keresés a szabályok között</label>
+    <input id="rule-filter" type="text" placeholder="pl. kés, fúró, akkus, kerti, ragaszt…">
+  </div>
+  <p class="hint" style="margin-top:6px;">
+    A szűrő csak a megjelenítést szűri; a besorolást nem változtatja meg.
+  </p>
+</div>
+
+<div class="panel" id="mukodes">
+  <h2>Hogyan dönti el a program?</h2>
+  <p class="hint">
+    A besorolás nem AI, hanem szabályalapú: a nyugtán szereplő tételnevet
+    először ékezet nélküli, kisbetűs formára hozza, majd ezen a szövegen
+    keresi a szabályokat. A minták regex-töredékek, ezért a <code>furo</code>
+    minta illeszkedik a <code>FÚRÓ</code> szóra is.
+  </p>
+  <ol style="margin:10px 0 0 20px; padding:0; line-height:1.6;">
+    <li><strong>Név kinyerése:</strong> a Lidl nyugta HTML-jéből, a
+      <code>data-art-description</code> mezőből.</li>
+    <li><strong>Normalizálás:</strong> ékezetek nélkül, kisbetűvel.</li>
+    <li><strong>Ruházat kizárása:</strong> ha ruházatnak tűnik, nem kerül be
+      a műszaki táblába.</li>
+    <li><strong>Elő-kizárások:</strong> olaj, édesség, rovarirtó, kutya/macska.</li>
+    <li><strong>Specifikus szabályok:</strong> az első találat nyer; itt van a
+      legtöbb egyértelmű szerszám, gép és műszer.</li>
+    <li><strong>Kizárások:</strong> fogyóeszközök és kiegészítők (csiszolópapír,
+      elem, ragasztó, csavar, munkakesztyű stb.).</li>
+    <li><strong>Általános szabályok:</strong> ha eddig nem volt találat, ezek
+      a tágabb kulcsszavak döntenek.</li>
+    <li><strong>Nincs találat:</strong> a tétel nem kerül be a garanciatáblába.</li>
+  </ol>
+  <p class="hint" style="margin-top:10px;">
+    A sorrend számít: a specifikus szabályok megelőzik a kizárásokat. Ezért a
+    <code>ragasztópisztoly</code> bekerül (a saját szabálya előbb fut, mint a
+    <code>ragaszt</code> kizárás), a <code>csiszolópapír</code> viszont kimarad.
+  </p>
+  <p class="hint">
+    A 3 éves időtartam a Lidl non-food jótállására tett feltételezés, nem
+    automatikus jogi szabály. A tényleges garancia a csomagoláson vagy a
+    garancialevélen szereplő feltételek szerint alakulhat.
+  </p>
+</div>
+
+<div class="panel" id="specifikus">
+  <div class="panel-head">
+    <h2>Specifikus szabályok</h2>
+    <span class="badge muted">első találat nyer</span>
+  </div>
+  <p class="hint">
+    Ezek a legfontosabb, egyértelmű minták. Sorrendjük számít: ha egy tételre
+    több is illeszkedne, a listában feljebb lévő dönt.
+  </p>
+  <div class="table-wrap">
+    <table class="rule-table">
+      <thead>
+        <tr>
+          <th class="num">#</th>
+          <th>Minta</th>
+          <th>Értelmezés</th>
+          <th>Bizonyosság</th>
+          <th>Kategória</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rule in catalog.specific %}
+        <tr data-rule>
+          <td class="num">{{ loop.index }}</td>
+          <td class="mono">{{ rule.pattern }}</td>
+          <td>{{ rule.interpretation }}</td>
+          <td>
+            <span class="badge {{ 'ok' if rule.confidence == 'Biztos' else ('run' if rule.confidence == 'Valószínű' else 'muted') }}">{{ rule.confidence }}</span>
+          </td>
+          <td>{{ rule.category }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="panel" id="altalanos">
+  <div class="panel-head">
+    <h2>Általános szabályok</h2>
+    <span class="badge muted">utolsó esély</span>
+  </div>
+  <p class="hint">
+    Ha a specifikus szabályok és a kizárások után sincs találat, ezek a tágabb
+    kulcsszavak döntenek. Itt már nagyobb a tévedés esélye, ezért „Valószínű”
+    vagy „Bizonytalan” besorolás jellemző.
+  </p>
+  <div class="table-wrap">
+    <table class="rule-table">
+      <thead>
+        <tr>
+          <th class="num">#</th>
+          <th>Minta</th>
+          <th>Értelmezés</th>
+          <th>Bizonyosság</th>
+          <th>Kategória</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for rule in catalog.broad %}
+        <tr data-rule>
+          <td class="num">{{ loop.index }}</td>
+          <td class="mono">{{ rule.pattern }}</td>
+          <td>{{ rule.interpretation }}</td>
+          <td>
+            <span class="badge {{ 'ok' if rule.confidence == 'Biztos' else ('run' if rule.confidence == 'Valószínű' else 'muted') }}">{{ rule.confidence }}</span>
+          </td>
+          <td>{{ rule.category }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<section class="cards two" id="kizarasok">
+  <div class="card">
+    <h2>Elő-kizárások</h2>
+    <p class="hint">
+      A specifikus szabályok előtt futnak. Ha itt találat van, a tétel nem
+      kerül be a garanciatáblába.
+    </p>
+    <div class="table-wrap">
+      <table class="rule-table">
+        <thead><tr><th class="num">#</th><th>Minta</th></tr></thead>
+        <tbody>
+          {% for pattern in catalog.pre_excludes %}
+          <tr data-rule>
+            <td class="num">{{ loop.index }}</td>
+            <td class="mono">{{ pattern }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Kizárások</h2>
+    <p class="hint">
+      A specifikus szabályok után futnak. Fogyóeszközök, kiegészítők és
+      olyan tételek, amelyek nem tartoznak a műszaki garanciához.
+    </p>
+    <div class="table-wrap">
+      <table class="rule-table">
+        <thead><tr><th class="num">#</th><th>Minta</th></tr></thead>
+        <tbody>
+          {% for pattern in catalog.excludes %}
+          <tr data-rule>
+            <td class="num">{{ loop.index }}</td>
+            <td class="mono">{{ pattern }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<div class="panel" id="ruhazat">
+  <h2>Ruházat</h2>
+  <p class="hint">
+    A ruházat szándékosan kimarad a műszaki garanciatáblából. Ez nem azt
+    jelenti, hogy nincs fogyasztói jogorvoslat: a kellékszavatosság jellemzően
+    2 év, a kötelező jótállás pedig a jogszabályi listán szereplő tartós
+    cikkekre és az árától függően alakul. A 3 éves táblázat a Lidl non-food
+    műszaki cikkeire tett feltételezés.
+  </p>
+  <p style="margin:10px 0 4px;"><strong>Előtagok</strong> (a név elején):</p>
+  <div class="btn-row">
+    {% for prefix in catalog.clothing.prefixes %}
+    <span class="badge muted" data-rule>{{ prefix }}</span>
+    {% endfor %}
+  </div>
+  <p style="margin:12px 0 4px;"><strong>Kulcsszavak</strong> (a névben bárhol):</p>
+  <div class="btn-row">
+    {% for keyword in catalog.clothing.keywords %}
+    <span class="badge muted" data-rule>{{ keyword }}</span>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Kézi felülírás</h2>
+  <p class="hint">
+    A garanciatáblázatban az „Értelmezés” mező kézzel átírható. A mentés csak
+    arra az egy nyugtasorra vonatkozik, a szabályrendszert nem módosítja; az
+    „Auto” gomb visszaállítja a szabály alapján kapott értelmet.
+  </p>
+</div>
+
+<p class="hint" style="margin-top:14px;">
+  <a href="/reports/warranty">← Vissza a garancia táblához</a>
+</p>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const input = document.getElementById("rule-filter");
+  if (!input) return;
+  const items = document.querySelectorAll("[data-rule]");
+  const normalize = (value) =>
+    value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  input.addEventListener("input", function () {
+    const query = normalize(this.value.trim());
+    items.forEach((item) => {
+      item.style.display =
+        !query || normalize(item.textContent).includes(query) ? "" : "none";
+    });
+  });
+})();
+</script>
+{% endblock %}
