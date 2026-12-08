@@ -1,7 +1,7 @@
 services:
   lidl:
     build: .
-    image: lidl-receipts:2.4.1
+    image: lidl-receipts:2.4.2
     container_name: lidl
     restart: unless-stopped
     init: true
