@@ -10,6 +10,12 @@ KNIFE_HTML = """<html><body><pre>
 </span>
 </pre></body></html>"""
 
+SODASTREAM_HTML = """<html><body><pre>
+<span class="purchase_list">
+<span id="purchase_list_line_1" class="article" data-art-id="0537819" data-art-quantity="1" data-unit-price="14999,00" data-tax-type="C" data-art-description="SODASTREAM' '0537819">SODASTREAM 14999  C00</span>
+</span>
+</pre></body></html>"""
+
 
 class ClassifyItemTests(unittest.TestCase):
     def test_huskes_kes_is_recognized(self) -> None:
@@ -26,6 +32,15 @@ class ClassifyItemTests(unittest.TestCase):
                 result = classify_item(name)
                 self.assertIsNotNone(result)
                 self.assertEqual(result[0], "Kés")
+
+    def test_sodastream_is_recognized(self) -> None:
+        for name in ("SODASTREAM", "SODASTREAM' '0537819", "SZÓDAGÉP"):
+            with self.subTest(name=name):
+                result = classify_item(name)
+                self.assertIsNotNone(result)
+                self.assertEqual(result[0], "Szódagép (SodaStream)")
+                self.assertEqual(result[1], "Biztos")
+                self.assertEqual(result[2], "Háztartási gép")
 
     def test_keszlet_abbreviations_are_not_knives(self) -> None:
         cases = {
@@ -95,6 +110,23 @@ class BuildWarrantyRowsTests(unittest.TestCase):
         self.assertEqual(row["interpretation"], "Konyhai kés")
         self.assertEqual(row["article_id"], "0544981")
         self.assertEqual(row["price"], 1499.0)
+        self.assertEqual(row["status"], "Aktív")
+
+    def test_sodastream_appears_in_warranty_rows(self) -> None:
+        receipt = {
+            "id": "RX-SODA-001",
+            "date": "2026-12-08T17:19:35",
+            "htmlPrintedReceipt": SODASTREAM_HTML,
+            "store": {"name": "Tatabánya, Győri út"},
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            rows = build_warranty_rows([receipt], Path(directory))
+        self.assertEqual(len(rows), 1)
+        row = rows[0]
+        self.assertEqual(row["original"], "SODASTREAM' '0537819")
+        self.assertEqual(row["interpretation"], "Szódagép (SodaStream)")
+        self.assertEqual(row["article_id"], "0537819")
+        self.assertEqual(row["price"], 14999.0)
         self.assertEqual(row["status"], "Aktív")
 
 

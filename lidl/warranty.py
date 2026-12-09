@@ -116,6 +116,7 @@ _SPECIFIC_RULES = [
     _r(r"vakuumozo", "Vákuumozó", "Biztos", "Háztartási gép"),
     _r(r"laminalogep", "Laminálógép", "Biztos", "Háztartási gép"),
     _r(r"botmixer", "Botmixer", "Biztos", "Háztartási gép"),
+    _r(r"sodastream|szodagep", "Szódagép (SodaStream)", "Biztos", "Háztartási gép"),
     _r(r"konyhai ro", "Konyhai robotgép", "Valószínű", "Háztartási gép"),
     _r(r"mosogep fe", "Mosógép / mosógép-kiegészítő", "Bizonytalan", "Háztartási gép"),
     _r(r"hajszarit", "Hajszárító", "Biztos", "Háztartási gép"),
