@@ -1,4 +1,4 @@
-requests>=2.32
+requests>=2.34.2
 playwright>=1.65.3
 qrcode[pil]>=8.2
 python-barcode>=0.16.1
