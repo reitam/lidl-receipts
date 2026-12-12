@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -330,6 +331,7 @@ class WebTestCase(unittest.TestCase):
             "/reports/warranty",
             "/reports/warranty/szabalyok",
             "/katalogus",
+            "/bevasarlolista",
             "/settings",
             "/auth",
             "/jobs",
@@ -344,7 +346,7 @@ class WebTestCase(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, path)
         health = client.get("/health").json()
         self.assertEqual(health["receipts"], 3)
-        self.assertEqual(health["version"], "2.5.2")
+        self.assertEqual(health["version"], "2.6.0-dev")
         self.assertIn("JPG letöltése", client.get("/receipts/T1").text)
         preview = client.get("/receipts/T1/preview")
         self.assertIn("BIZONYLAT MÁSOLAT", preview.text)
@@ -514,6 +516,81 @@ class WebTestCase(unittest.TestCase):
         self.assertEqual(removed.status_code, 200)
         self.assertEqual(self.settings.get("catalog_categories"), [])
         self.assertTrue(save_mock.called)
+
+    @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
+    def test_shopping_list_flow(self) -> None:
+        client, auth = self.client()
+        page = client.get("/bevasarlolista")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Bevásárlólista", page.text)
+
+        added = client.post(
+            "/bevasarlolista/add",
+            data={
+                "csrf": auth.csrf,
+                "name": "Tej",
+                "quantity": "2 l",
+                "note": "zsíros",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(added.status_code, 200)
+        self.assertIn("Tej", added.text)
+        self.assertIn("2 l", added.text)
+
+        duplicate = client.post(
+            "/bevasarlolista/add",
+            data={"csrf": auth.csrf, "name": "TEJ", "quantity": "", "note": ""},
+            follow_redirects=True,
+        )
+        self.assertIn("már szerepel", duplicate.text)
+
+        match = re.search(r"/bevasarlolista/([a-f0-9]+)/toggle", added.text)
+        self.assertIsNotNone(match)
+        item_id = match.group(1)
+        done = client.post(
+            f"/bevasarlolista/{item_id}/toggle",
+            data={"csrf": auth.csrf},
+            follow_redirects=True,
+        )
+        self.assertIn("Megvéve", done.text)
+        self.assertIn("shopping-done", done.text)
+        self.assertIn("Megvásárolt", done.text)
+
+        restored = client.post(
+            f"/bevasarlolista/{item_id}/toggle",
+            data={"csrf": auth.csrf},
+            follow_redirects=True,
+        )
+        self.assertIn("Visszaállítva", restored.text)
+
+        deleted = client.post(
+            f"/bevasarlolista/{item_id}/delete",
+            data={"csrf": auth.csrf},
+            follow_redirects=True,
+        )
+        self.assertIn("Tétel törölve", deleted.text)
+
+        client.post(
+            "/bevasarlolista/add",
+            data={"csrf": auth.csrf, "name": "Kenyér", "quantity": "", "note": ""},
+            follow_redirects=True,
+        )
+        page = client.get("/bevasarlolista")
+        match = re.search(r"/bevasarlolista/([a-f0-9]+)/toggle", page.text)
+        self.assertIsNotNone(match)
+        bread_id = match.group(1)
+        client.post(
+            f"/bevasarlolista/{bread_id}/toggle",
+            data={"csrf": auth.csrf},
+            follow_redirects=True,
+        )
+        cleared = client.post(
+            "/bevasarlolista/clear-done",
+            data={"csrf": auth.csrf},
+            follow_redirects=True,
+        )
+        self.assertIn("megvásárolt tétel törölve", cleared.text)
 
     @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
     def test_catalog_pending_approval_flow(self) -> None:

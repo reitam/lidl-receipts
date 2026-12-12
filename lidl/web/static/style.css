@@ -196,6 +196,10 @@ td.mono, .mono { font-family: "Cascadia Mono", Consolas, "Courier New", monospac
 .icon-btn { width: 32px; height: 32px; padding: 0; }
 .icon-btn svg { width: 16px; height: 16px; }
 
+.shopping-table td { vertical-align: middle; }
+.shopping-table .shopping-done td { color: var(--muted); }
+.shopping-table .shopping-done s { opacity: .75; }
+
 form.inline-form { display: inline; margin: 0; }
 .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 14px; }
 .field { display: flex; flex-direction: column; gap: 4px; }

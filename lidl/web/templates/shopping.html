@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}Bevásárlólista · Lidl nyugták{% endblock %}
+
+{% block content %}
+<h1>Bevásárlólista</h1>
+<p class="sub">
+  {{ active_count }} aktív tétel · {{ done_count }} megvásárolt
+</p>
+
+<div class="panel" style="margin-top:0;">
+  <div class="panel-head">
+    <h2>Új tétel</h2>
+  </div>
+  <form method="post" action="/bevasarlolista/add">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="btn-row" style="align-items:flex-end;">
+      <div class="field grow">
+        <label for="name">Termék</label>
+        <input id="name" type="text" name="name" maxlength="120" required placeholder="pl. tej">
+      </div>
+      <div class="field" style="max-width:130px;">
+        <label for="quantity">Mennyiség</label>
+        <input id="quantity" type="text" name="quantity" maxlength="40" placeholder="pl. 2 l">
+      </div>
+      <div class="field grow">
+        <label for="note">Megjegyzés</label>
+        <input id="note" type="text" name="note" maxlength="200" placeholder="opcionális">
+      </div>
+      <button class="btn primary" type="submit">Hozzáadás</button>
+    </div>
+  </form>
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <h2>Aktív tételek</h2>
+    <span class="badge">{{ active_count }}</span>
+  </div>
+  {% if items %}
+  <div class="table-wrap">
+    <table class="shopping-table">
+      <thead>
+        <tr>
+          <th></th>
+          <th>Termék</th>
+          <th>Mennyiség</th>
+          <th>Megjegyzés</th>
+          <th>Felvéve</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td style="width:44px;">
+            <form method="post" action="/bevasarlolista/{{ item.id }}/toggle" class="inline-form">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <button class="btn small icon-btn" type="submit" title="Megvéve" aria-label="Megvéve">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+              </button>
+            </form>
+          </td>
+          <td><strong>{{ item.name }}</strong></td>
+          <td>{{ item.quantity }}</td>
+          <td class="hint">{{ item.note }}</td>
+          <td class="hint" style="white-space:nowrap;">{{ item.created_at[:10] }}</td>
+          <td style="width:44px;">
+            <form method="post" action="/bevasarlolista/{{ item.id }}/delete" class="inline-form">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <button class="btn small danger icon-btn" type="submit" title="Törlés" aria-label="Törlés">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m6 6 1 15h10l1-15"/></svg>
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">Még nincs aktív tétel. Add hozzá az elsőt fent.</p>
+  {% endif %}
+</div>
+
+<div class="panel">
+  <div class="panel-head">
+    <div>
+      <h2>Megvásárolt</h2>
+      <p class="hint" style="margin:2px 0 0;">A megvásárolt tételek visszaállíthatók vagy törölhetők.</p>
+    </div>
+    <div class="btn-row">
+      <span class="badge muted">{{ done_count }}</span>
+      {% if done_items %}
+      <form method="post" action="/bevasarlolista/clear-done" class="inline-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="btn small danger" type="submit">Megvásároltak törlése</button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+  {% if done_items %}
+  <div class="table-wrap">
+    <table class="shopping-table">
+      <thead>
+        <tr>
+          <th></th>
+          <th>Termék</th>
+          <th>Mennyiség</th>
+          <th>Megjegyzés</th>
+          <th>Megvéve</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in done_items %}
+        <tr class="shopping-done">
+          <td style="width:44px;">
+            <form method="post" action="/bevasarlolista/{{ item.id }}/toggle" class="inline-form">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <button class="btn small icon-btn" type="submit" title="Visszaállítás az aktív listára" aria-label="Visszaállítás az aktív listára">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7v6h6"/><path d="M3 13a9 9 0 1 0 3-7"/></svg>
+              </button>
+            </form>
+          </td>
+          <td><s>{{ item.name }}</s></td>
+          <td>{{ item.quantity }}</td>
+          <td class="hint">{{ item.note }}</td>
+          <td class="hint" style="white-space:nowrap;">{{ item.done_at[:10] }}</td>
+          <td style="width:44px;">
+            <form method="post" action="/bevasarlolista/{{ item.id }}/delete" class="inline-form">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <button class="btn small danger icon-btn" type="submit" title="Törlés" aria-label="Törlés">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m6 6 1 15h10l1-15"/></svg>
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">Még nincs megvásárolt tétel.</p>
+  {% endif %}
+</div>
+
+<p class="hint" style="margin-top:12px;">
+  A lista a <code>data/shopping_list.json</code> fájlban tárolódik, és a
+  Backrest mentésbe is bekerül. A „Megvéve” gombbal a tétel a megvásárolt
+  szekcióba kerül; onnan visszaállítható vagy törölhető.
+</p>
+{% endblock %}

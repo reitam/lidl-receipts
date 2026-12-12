@@ -39,6 +39,7 @@ from ..notify import send as send_notify
 from ..receipt import receipt_datetime, receipt_total
 from ..receipt import store_name as receipt_store_name
 from ..scheduler import Scheduler, next_run_at
+from ..shopping import SHOPPING_FILENAME, ShoppingList
 from ..warranty import export_warranty_excel, load_overrides, rule_catalog, save_overrides
 from .data import ReceiptStore, format_amount
 from .live import (
@@ -127,6 +128,8 @@ def create_app(
         datetime.fromtimestamp(float(value)).strftime("%Y-%m-%d %H:%M") if value else ""
     )
 
+    shopping = ShoppingList(store.data_dir / SHOPPING_FILENAME)
+
     static_mtimes = [
         int(path.stat().st_mtime)
         for path in (
@@ -153,6 +156,7 @@ def create_app(
             "output_dir": store.output_dir,
             "token_exists": store.token_exists(),
             "catalog_pending": store.catalog_pending_count(),
+            "shopping_active": shopping.count_active(),
             "current_job": manager.current(),
             "next_run": next_run_at(settings),
             "active": "",
@@ -850,6 +854,63 @@ def create_app(
             message = "Cikkszám mentve."
         store.update_catalog_entry(article_id, **fields)
         return flash("/katalogus", message, "ok", status=status_filter, q=q)
+
+    # -- bevásárlólista -----------------------------------------------
+    @app.get("/bevasarlolista", response_class=HTMLResponse)
+    def shopping_page(request: Request):
+        return page(
+            request,
+            "shopping.html",
+            active="shopping",
+            items=shopping.active(),
+            done_items=shopping.done(),
+            active_count=shopping.count_active(),
+            done_count=shopping.count_done(),
+        )
+
+    @app.post("/bevasarlolista/add")
+    def shopping_add(
+        request: Request,
+        name: str = Form(""),
+        quantity: str = Form(""),
+        note: str = Form(""),
+        csrf: str = Form(""),
+    ):
+        if not auth.csrf_ok(csrf):
+            return csrf_failed(request)
+        try:
+            shopping.add(name, quantity, note)
+        except ValueError as exc:
+            return flash("/bevasarlolista", str(exc), "err")
+        return flash("/bevasarlolista", "Tétel hozzáadva.")
+
+    @app.post("/bevasarlolista/{item_id}/toggle")
+    def shopping_toggle(request: Request, item_id: str, csrf: str = Form("")):
+        if not auth.csrf_ok(csrf):
+            return csrf_failed(request)
+        state = shopping.toggle(item_id)
+        if state is None:
+            return flash("/bevasarlolista", "Nincs ilyen tétel.", "err")
+        if state:
+            return flash("/bevasarlolista", "Megvéve.")
+        return flash("/bevasarlolista", "Visszaállítva az aktív listára.")
+
+    @app.post("/bevasarlolista/{item_id}/delete")
+    def shopping_delete(request: Request, item_id: str, csrf: str = Form("")):
+        if not auth.csrf_ok(csrf):
+            return csrf_failed(request)
+        if not shopping.delete(item_id):
+            return flash("/bevasarlolista", "Nincs ilyen tétel.", "err")
+        return flash("/bevasarlolista", "Tétel törölve.")
+
+    @app.post("/bevasarlolista/clear-done")
+    def shopping_clear_done(request: Request, csrf: str = Form("")):
+        if not auth.csrf_ok(csrf):
+            return csrf_failed(request)
+        removed = shopping.clear_done()
+        if not removed:
+            return flash("/bevasarlolista", "Nincs megvásárolt tétel.", "info")
+        return flash("/bevasarlolista", f"{removed} megvásárolt tétel törölve.")
 
     # -- kimutatások ---------------------------------------------------
     @app.get("/reports", response_class=HTMLResponse)
