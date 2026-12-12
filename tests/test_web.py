@@ -344,7 +344,7 @@ class WebTestCase(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, path)
         health = client.get("/health").json()
         self.assertEqual(health["receipts"], 3)
-        self.assertEqual(health["version"], "2.5.1")
+        self.assertEqual(health["version"], "2.5.2")
         self.assertIn("JPG letöltése", client.get("/receipts/T1").text)
         preview = client.get("/receipts/T1/preview")
         self.assertIn("BIZONYLAT MÁSOLAT", preview.text)
@@ -535,6 +535,9 @@ class WebTestCase(unittest.TestCase):
         pending = client.get("/katalogus?status=pending")
         self.assertIn("0537819", pending.text)
         self.assertIn("Jóváhagyásra vár", pending.text)
+        self.assertIn('value="approve"', pending.text)
+        self.assertIn('value="reject"', pending.text)
+        self.assertNotIn('value="save"', pending.text)
 
         warranty = client.get("/reports/warranty?status=all")
         self.assertIn("SODASTREAM", warranty.text)

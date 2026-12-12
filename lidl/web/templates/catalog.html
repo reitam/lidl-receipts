@@ -115,11 +115,8 @@
           <td>
             <div class="catalog-actions">
               {% if row.status == 'pending' %}
-              <button form="cf-{{ row.article_id }}" class="btn small primary icon-btn" type="submit" name="action" value="approve" title="Jóváhagyás" aria-label="Jóváhagyás">
+              <button form="cf-{{ row.article_id }}" class="btn small primary icon-btn" type="submit" name="action" value="approve" title="Jóváhagyás (a mezők mentésével)" aria-label="Jóváhagyás">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
-              </button>
-              <button form="cf-{{ row.article_id }}" class="btn small icon-btn" type="submit" name="action" value="save" title="Mentés" aria-label="Mentés">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h7V3"/><path d="M8 21v-7h8v7"/></svg>
               </button>
               <button form="cf-{{ row.article_id }}" class="btn small danger icon-btn" type="submit" name="action" value="reject" title="Elutasítás" aria-label="Elutasítás">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
