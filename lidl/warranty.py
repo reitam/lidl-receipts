@@ -356,6 +356,8 @@ def build_warranty_rows(
                 continue
 
             if entry_status in ("approved", "pending"):
+                if str(entry.get("food") or "") == "Food":
+                    continue
                 warranty_years = int(entry.get("warranty_years") or 0)
                 if warranty_years <= 0:
                     continue

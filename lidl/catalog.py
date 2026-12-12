@@ -22,6 +22,36 @@ CATALOG_FILENAME = "article_catalog.json"
 CATALOG_VERSION = 1
 STATUSES = ("pending", "approved", "rejected")
 
+# Zárt kategórialista: a szabályok és a kézi jóváhagyás is ezt használja.
+CATEGORY_OPTIONS = (
+    "",
+    "Szerszám",
+    "Kéziszerszám",
+    "Kerti",
+    "Kerti gép",
+    "Elektromos",
+    "Háztartási gép",
+    "Mérőműszer",
+    "Akkumulátor",
+    "Autó",
+    "Ruházat",
+    "Egyéb",
+)
+
+
+def category_options(extra: list[str] | tuple[str, ...] | None = None) -> tuple[str, ...]:
+    """Alap kategóriák + a Beállításokban felvett egyedi kategóriák."""
+    values = [value for value in CATEGORY_OPTIONS]
+    for item in extra or []:
+        value = str(item or "").strip()
+        if value and value not in values:
+            values.append(value)
+    return tuple(values)
+
+
+def valid_category(value: str, options: tuple[str, ...] | None = None) -> str:
+    return value if value in (options or CATEGORY_OPTIONS) else ""
+
 
 def empty_catalog() -> dict:
     return {"version": CATALOG_VERSION, "articles": {}}
@@ -95,6 +125,7 @@ def suggest_entry(article_id: str, raw_name: str, seen: str = "") -> dict:
         category = ""
         warranty_years = 0
 
+    category = valid_category(category)
     name = suggested_name or clean or raw_name
     suggestion = _suggestion_payload(
         name, food, technical, warranty_years, category, confidence

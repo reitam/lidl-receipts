@@ -15,7 +15,8 @@
   provizórikusan megjelennek a garanciatáblában „Új cikkszám” jelvénnyel.
   A jóváhagyás véglegesíti a nevet, a kategóriát és a garanciaéveket.
   A „nem műszaki” beállítás is jóváhagyás: ilyenkor a tétel nem kerül a
-  garanciatáblába.
+  garanciatáblába. <b>Food</b> esetén a műszaki/garancia mezők automatikusan
+  kikapcsolnak.
 </div>
 
 <div class="filters">
@@ -100,7 +101,14 @@
             <input form="cf-{{ row.article_id }}" type="checkbox" name="technical" value="1" {% if row.technical %}checked{% endif %}>
           </td>
           <td>
-            <input form="cf-{{ row.article_id }}" type="text" name="category" value="{{ row.category }}" maxlength="80" style="min-width:120px;">
+            <select form="cf-{{ row.article_id }}" name="category">
+              {% for option in category_options %}
+              <option value="{{ option }}" {% if row.category == option %}selected{% endif %}>{{ option if option else '— Nincs —' }}</option>
+              {% endfor %}
+              {% if row.category and row.category not in category_options %}
+              <option value="{{ row.category }}" selected>{{ row.category }} (régi)</option>
+              {% endif %}
+            </select>
           </td>
           <td class="num">
             <input form="cf-{{ row.article_id }}" type="number" name="warranty_years" value="{{ row.warranty_years }}" min="0" max="20" style="width:64px;">
@@ -129,6 +137,48 @@
 <p class="hint" style="margin-top:12px;">
   A katalógus a <code>data/article_catalog.json</code> fájlban él. A meglévő
   archívum cikkszámai induláskor jóváhagyott alapállapotba kerülnek; a később
-  beérkező új cikkszámok mindig jóváhagyásra várnak.
+  beérkező új cikkszámok mindig jóváhagyásra várnak. A kategória zárt lista;
+  egyedi kategóriát a <a href="/settings">Beállítások → Cikkszám-kategóriák</a>
+  alatt lehet felvenni.
 </p>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  document.querySelectorAll("table.catalog-table tbody tr").forEach(function (row) {
+    const form = row.querySelector("form[id^='cf-']");
+    if (!form) return;
+    const id = form.id;
+    const food = row.querySelector('select[form="' + id + '"][name="food"]');
+    const technical = row.querySelector('input[form="' + id + '"][name="technical"]');
+    const years = row.querySelector('input[form="' + id + '"][name="warranty_years"]');
+    const category = row.querySelector('select[form="' + id + '"][name="category"]');
+    if (!food || !technical || !years || !category) return;
+
+    function apply() {
+      const isFood = food.value === "Food";
+      technical.disabled = isFood;
+      years.disabled = isFood;
+      category.disabled = isFood;
+      if (isFood) {
+        technical.checked = false;
+        years.value = "0";
+        category.value = "";
+      }
+    }
+
+    food.addEventListener("change", apply);
+    technical.addEventListener("change", function () {
+      if (technical.disabled) return;
+      if (technical.checked) {
+        if (years.value === "0") years.value = "3";
+      } else {
+        years.value = "0";
+      }
+    });
+    apply();
+  });
+})();
+</script>
 {% endblock %}

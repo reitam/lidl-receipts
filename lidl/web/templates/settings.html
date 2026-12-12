@@ -88,6 +88,55 @@
 </section>
 
 <section class="panel">
+  <div class="panel-head"><h2>Cikkszám-kategóriák</h2></div>
+  <p class="hint">
+    A cikkszám-katalógusban a kategória zárt lista. Az alap kategóriák fixek;
+    itt további egyedi kategóriákat vehetsz fel, amelyek azonnal megjelennek
+    a katalógus választójában.
+  </p>
+  <p style="margin:10px 0 4px;"><strong>Alap kategóriák</strong></p>
+  <div class="btn-row">
+    {% for category in base_categories %}
+    <span class="badge muted">{{ category }}</span>
+    {% endfor %}
+  </div>
+  <p style="margin:14px 0 4px;"><strong>Egyedi kategóriák</strong></p>
+  {% if custom_categories %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Kategória</th><th></th></tr></thead>
+      <tbody>
+        {% for category in custom_categories %}
+        <tr>
+          <td>{{ category }}</td>
+          <td class="num">
+            <form method="post" action="/settings/categories" class="inline-form">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="remove_category" value="{{ category }}">
+              <button class="btn small danger" type="submit">Törlés</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="hint">Még nincs egyedi kategória.</p>
+  {% endif %}
+  <form method="post" action="/settings/categories" style="margin-top:14px;">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="btn-row" style="align-items:flex-end;">
+      <div class="field grow">
+        <label for="new_category">Új kategória</label>
+        <input id="new_category" type="text" name="new_category" maxlength="40" placeholder="pl. Játék">
+      </div>
+      <button class="btn primary" type="submit">Hozzáadás</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
   <div class="panel-head"><h2>Rendszer</h2></div>
   <dl class="meta">
     <dt>Verzió</dt><dd>v{{ version }}</dd>

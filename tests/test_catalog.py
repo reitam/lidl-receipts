@@ -4,13 +4,16 @@ from datetime import date
 from pathlib import Path
 
 from lidl.catalog import (
+    CATEGORY_OPTIONS,
     catalog_counts,
+    category_options,
     clean_item_name,
     load_catalog,
     matching_rows,
     save_catalog,
     suggest_entry,
     sync_catalog,
+    valid_category,
 )
 from lidl.categories import FOOD, NON_FOOD, classify_food
 from lidl.receipt import parse_items
@@ -195,6 +198,27 @@ class WarrantyCatalogTests(unittest.TestCase):
             )
         self.assertEqual(rows, [])
 
+    def test_food_catalog_entry_never_appears(self) -> None:
+        receipt_data = receipt("R1", "2026-12-08", APPLE_HTML, 499)
+        catalog = {
+            "version": 1,
+            "articles": {
+                "0080245": {
+                    **suggest_entry("0080245", "ALMA, IDARED KG", "2026-12-08"),
+                    "status": "approved",
+                    "food": FOOD,
+                    "technical": True,
+                    "warranty_years": 3,
+                    "category": "Szerszám",
+                }
+            },
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            rows = build_warranty_rows(
+                [receipt_data], Path(directory), catalog=catalog
+            )
+        self.assertEqual(rows, [])
+
     def test_non_technical_warranty_item_uses_catalog_years(self) -> None:
         receipt_data = receipt("R1", "2026-12-08", CLOTHING_HTML, 3499)
         catalog = {
@@ -271,6 +295,18 @@ class FoodCatalogTests(unittest.TestCase):
 
 
 class CatalogHelpersTests(unittest.TestCase):
+    def test_category_options_include_custom_values(self) -> None:
+        options = category_options(["Játék", "Szerszám", "  "])
+        self.assertIn("Játék", options)
+        self.assertEqual(options.count("Szerszám"), 1)
+        self.assertEqual(options[0], "")
+        self.assertEqual(valid_category("Játék", options), "Játék")
+        self.assertEqual(valid_category("Összevissza", options), "")
+
+    def test_suggested_category_is_from_closed_list(self) -> None:
+        entry = suggest_entry("0537819", "SODASTREAM' '0537819")
+        self.assertIn(entry["category"], CATEGORY_OPTIONS)
+
     def test_counts_and_matching_rows(self) -> None:
         catalog = {
             "version": 1,

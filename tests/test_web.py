@@ -419,6 +419,76 @@ class WebTestCase(unittest.TestCase):
         self.assertEqual(after["category"], "Non Food")
 
     @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
+    def test_food_category_forces_no_warranty(self) -> None:
+        client, auth = self.client()
+        client.get("/katalogus")  # bootstrap
+        response = client.post(
+            "/katalogus/1234567",
+            data={
+                "csrf": auth.csrf,
+                "name": "Bor",
+                "food": "Food",
+                "technical": "1",
+                "warranty_years": "3",
+                "category": "Szerszám",
+                "action": "approve",
+                "status_filter": "approved",
+                "q": "",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        entry = self.store.catalog()["articles"]["1234567"]
+        self.assertEqual(entry["food"], "Food")
+        self.assertFalse(entry["technical"])
+        self.assertEqual(entry["warranty_years"], 0)
+        self.assertEqual(entry["category"], "")
+
+    @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
+    @patch("lidl.web.app.config.save_settings")
+    def test_settings_custom_category_and_catalog_validation(self, save_mock) -> None:
+        client, auth = self.client()
+        response = client.post(
+            "/settings/categories",
+            data={"csrf": auth.csrf, "new_category": "Játék"},
+            follow_redirects=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Játék", response.text)
+        self.assertIn("Játék", self.settings.get("catalog_categories", []))
+        self.assertIn("Játék", client.get("/katalogus?status=approved").text)
+
+        before = self.store.catalog()["articles"]["0446001"]["category"]
+        invalid = client.post(
+            "/katalogus/0446001",
+            data={
+                "csrf": auth.csrf,
+                "name": "Akkus sarokcsiszoló",
+                "food": "Non Food",
+                "technical": "1",
+                "warranty_years": "3",
+                "category": "Összevissza",
+                "action": "save",
+                "status_filter": "approved",
+                "q": "",
+            },
+            follow_redirects=True,
+        )
+        self.assertIn("Érvénytelen kategória", invalid.text)
+        self.assertEqual(
+            self.store.catalog()["articles"]["0446001"]["category"], before
+        )
+
+        removed = client.post(
+            "/settings/categories",
+            data={"csrf": auth.csrf, "remove_category": "Játék"},
+            follow_redirects=True,
+        )
+        self.assertEqual(removed.status_code, 200)
+        self.assertEqual(self.settings.get("catalog_categories"), [])
+        self.assertTrue(save_mock.called)
+
+    @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
     def test_catalog_pending_approval_flow(self) -> None:
         client, auth = self.client()
         # Az első betöltés felépíti a katalógust a meglévő archívumból.

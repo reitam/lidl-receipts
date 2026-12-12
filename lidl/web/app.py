@@ -25,7 +25,15 @@ from fastapi.templating import Jinja2Templates
 
 from .. import __version__, config
 from ..auth import AuthError, TokenStore, refresh_access_token
-from ..catalog import catalog_counts, matching_rows, valid_food
+from ..categories import FOOD
+from ..catalog import (
+    CATEGORY_OPTIONS,
+    catalog_counts,
+    category_options,
+    matching_rows,
+    valid_category,
+    valid_food,
+)
 from ..jobs import ACTIONS, SYNC_ACTIONS, JobManager
 from ..notify import send as send_notify
 from ..receipt import receipt_datetime, receipt_total
@@ -735,6 +743,8 @@ def create_app(
         matching_total = len(rows)
         if status == "approved" and len(rows) > 300:
             rows = rows[:300]
+        settings = settings_loader()
+        options = category_options(settings.get("catalog_categories", []))
         return page(
             request,
             "catalog.html",
@@ -744,6 +754,7 @@ def create_app(
             status=status,
             q=q,
             matching_total=matching_total,
+            category_options=options,
         )
 
     @app.post("/katalogus/{article_id}")
@@ -776,19 +787,38 @@ def create_app(
             store.update_catalog_entry(article_id, status="rejected", source="manual")
             return flash("/katalogus", "Cikkszám elutasítva.", "ok", status=status_filter, q=q)
 
+        food_value = valid_food(food or str(entry.get("food") or ""))
         technical_flag = bool(technical)
-        years_raw = str(warranty_years or "").strip()
-        if years_raw.isdigit():
-            years = max(0, min(20, int(years_raw)))
+        settings = settings_loader()
+        options = category_options(settings.get("catalog_categories", []))
+        if food_value == FOOD:
+            # Élelmiszernél nincs műszaki/garanciális besorolás.
+            technical_flag = False
+            years = 0
+            category_value = ""
         else:
-            years = 3 if technical_flag else 0
+            years_raw = str(warranty_years or "").strip()
+            if years_raw.isdigit():
+                years = max(0, min(20, int(years_raw)))
+            else:
+                years = 3 if technical_flag else 0
+            raw_category = str(category or "").strip()
+            category_value = valid_category(raw_category, options)
+            if raw_category and not category_value:
+                return flash(
+                    "/katalogus",
+                    "Érvénytelen kategória.",
+                    "err",
+                    status=status_filter,
+                    q=q,
+                )
 
         fields = {
             "name": str(name or "").strip()[:120] or str(entry.get("name") or article_id),
-            "food": valid_food(food or str(entry.get("food") or "")),
+            "food": food_value,
             "technical": technical_flag,
             "warranty_years": years,
-            "category": str(category or "").strip()[:80],
+            "category": category_value,
             "source": "manual",
         }
         if action == "approve":
@@ -976,11 +1006,14 @@ def create_app(
     # -- beállítások ---------------------------------------------------
     @app.get("/settings", response_class=HTMLResponse)
     def settings_page(request: Request):
+        cfg = settings_loader()
         return page(
             request,
             "settings.html",
             active="settings",
-            cfg=settings_loader(),
+            cfg=cfg,
+            base_categories=[value for value in CATEGORY_OPTIONS if value],
+            custom_categories=cfg.get("catalog_categories", []),
             weekdays=config.WEEKDAY_NAMES,
             password_set=auth.enabled,
         )
@@ -1031,6 +1064,43 @@ def create_app(
         }
         config.save_settings(settings)
         return flash("/settings", "Az értesítés beállításai mentve.")
+
+    @app.post("/settings/categories")
+    def settings_categories(
+        request: Request,
+        csrf: str = Form(""),
+        new_category: str = Form(""),
+        remove_category: str = Form(""),
+    ):
+        if not auth.csrf_ok(csrf):
+            return csrf_failed(request)
+        settings = settings_loader()
+        extras = [
+            str(value).strip()
+            for value in (settings.get("catalog_categories") or [])
+            if str(value).strip()
+        ]
+        base = {value for value in CATEGORY_OPTIONS if value}
+        if remove_category:
+            if remove_category not in extras:
+                return flash(
+                    "/settings",
+                    "Ez nem egyedi kategória, nem törölhető.",
+                    "err",
+                )
+            extras = [value for value in extras if value != remove_category]
+            message = "Kategória törölve."
+        else:
+            value = str(new_category or "").strip()[:40]
+            if not value:
+                return flash("/settings", "Add meg a kategória nevét.", "err")
+            if value in base or value in extras:
+                return flash("/settings", "Ez a kategória már létezik.", "err")
+            extras.append(value)
+            message = "Kategória hozzáadva."
+        settings["catalog_categories"] = sorted(set(extras), key=str.casefold)
+        config.save_settings(settings)
+        return flash("/settings", message)
 
     @app.post("/settings/test-ntfy")
     def settings_test_ntfy(request: Request, csrf: str = Form("")):

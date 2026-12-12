@@ -55,6 +55,7 @@ DEFAULTS: dict[str, Any] = {
         "token": "",
         "on_manual": False,
     },
+    "catalog_categories": [],
 }
 
 WEEKDAY_NAMES = ["Hétfő", "Kedd", "Szerda", "Csütörtök", "Péntek", "Szombat", "Vasárnap"]
@@ -93,7 +94,14 @@ def save_settings(settings: dict) -> None:
         data,
         {
             key: settings[key]
-            for key in ("country", "language", "app_version", "schedule", "ntfy")
+            for key in (
+                "country",
+                "language",
+                "app_version",
+                "schedule",
+                "ntfy",
+                "catalog_categories",
+            )
             if key in settings
         },
     )
