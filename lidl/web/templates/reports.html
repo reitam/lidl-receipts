@@ -31,6 +31,7 @@
       <a class="btn primary" href="/reports/warranty">Táblázat</a>
       <a class="btn {{ '' if files.warranty_xlsx else 'disabled' }}" href="/files/warranty_xlsx">Excel</a>
       <a class="btn" href="/reports/warranty/szabalyok">Szabályok</a>
+      <a class="btn" href="/katalogus?status=pending">Cikkszámok{% if catalog_pending %} ({{ catalog_pending }}){% endif %}</a>
     </div>
     <form method="post" action="/jobs/start" style="margin-top:12px;">
       <input type="hidden" name="csrf" value="{{ csrf }}">

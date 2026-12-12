@@ -9,6 +9,13 @@ from datetime import datetime
 from pathlib import Path
 
 from ..categories import FOOD, NON_FOOD, classify_food
+from ..catalog import (
+    CATALOG_FILENAME,
+    catalog_counts,
+    load_catalog,
+    save_catalog,
+    sync_catalog,
+)
 from ..receipt import (
     enrich_receipts,
     parse_items,
@@ -74,6 +81,8 @@ class ReceiptStore:
         self._item_index: list[dict] | None = None
         self._warranty_signature = None
         self._warranty_rows: list[dict] = []
+        self._catalog: dict | None = None
+        self._catalog_signature = None
 
     # -- betöltés ------------------------------------------------------
     @property
@@ -82,6 +91,53 @@ class ReceiptStore:
 
     def token_exists(self) -> bool:
         return (self.data_dir / f"token_{self.country}.json").is_file()
+
+    @property
+    def catalog_path(self) -> Path:
+        return self.data_dir / CATALOG_FILENAME
+
+    def catalog(self) -> dict:
+        """A cikkszám-katalógus betöltése és szinkronizálása a nyugtákkal."""
+        self.refresh()
+        with self._lock:
+            if self._catalog is not None and self._catalog_signature == self._signature:
+                return self._catalog
+            first_time = not self.catalog_path.is_file()
+            catalog = load_catalog(self.catalog_path)
+            changed = sync_catalog(
+                catalog, self._receipts, bootstrap_approved=first_time
+            )
+            if changed or first_time:
+                save_catalog(self.catalog_path, catalog)
+            self._catalog = catalog
+            self._catalog_signature = self._signature
+            return catalog
+
+    def catalog_pending_count(self) -> int:
+        return int(catalog_counts(self.catalog()).get("pending", 0))
+
+    def update_catalog_entry(self, article_id: str, **fields) -> dict | None:
+        with self._lock:
+            catalog = self.catalog()
+            entry = catalog.get("articles", {}).get(str(article_id))
+            if not isinstance(entry, dict):
+                return None
+            entry.update(fields)
+            entry["updated_at"] = datetime.now().isoformat(timespec="seconds")
+            if entry.get("status") == "approved" and not entry.get("approved_at"):
+                entry["approved_at"] = datetime.now().date().isoformat()
+            save_catalog(self.catalog_path, catalog)
+            self._catalog = catalog
+            self._item_index = None
+            self.invalidate_warranty()
+            return entry
+
+    def invalidate_catalog(self) -> None:
+        with self._lock:
+            self._catalog = None
+            self._catalog_signature = None
+            self._item_index = None
+            self.invalidate_warranty()
 
     def points_snapshot(self) -> dict:
         """A legutóbb elmentett Lidl Pontok pillanatkép (üres dict, ha nincs)."""
@@ -178,6 +234,7 @@ class ReceiptStore:
     def item_rows(self) -> list[dict]:
         """Az összes nyugtatétel egy lapos, kereshető listában."""
         self.refresh()
+        catalog = self.catalog()
         with self._lock:
             if self._item_index is not None:
                 return self._item_index
@@ -188,15 +245,16 @@ class ReceiptStore:
                 receipt_id = str(receipt.get("id") or "")
                 for item in self.items(receipt):
                     name = str(item.get("name") or "")
+                    article_id = str(item.get("art_id") or "")
                     amount = float(item.get("line_total") or 0)
-                    category = classify_food(name)
+                    category = classify_food(name, article_id, catalog)
                     rows.append(
                         {
                             "receipt_id": receipt_id,
                             "date": moment,
                             "store": store,
                             "name": name,
-                            "art_id": str(item.get("art_id") or ""),
+                            "art_id": article_id,
                             "quantity": float(item.get("quantity") or 0),
                             "unit_price": float(item.get("unit_price") or 0),
                             "line_total": amount,
@@ -450,15 +508,29 @@ class ReceiptStore:
         except OSError:
             return 0.0
 
+    def _catalog_mtime(self) -> float:
+        try:
+            return self.catalog_path.stat().st_mtime
+        except OSError:
+            return 0.0
+
     def warranty_rows(self) -> list[dict]:
         self.refresh()
+        catalog = self.catalog()
         with self._lock:
-            signature = (self._signature, self._warranty_overrides_mtime())
+            signature = (
+                self._signature,
+                self._warranty_overrides_mtime(),
+                self._catalog_mtime(),
+            )
             if self._warranty_signature == signature:
                 return self._warranty_rows
             overrides = load_overrides(self.warranty_overrides_path)
             rows = build_warranty_rows(
-                self.receipts, self.output_dir, overrides=overrides
+                self.receipts,
+                self.output_dir,
+                overrides=overrides,
+                catalog=catalog,
             )
             self._warranty_rows = rows
             self._warranty_signature = signature

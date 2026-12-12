@@ -163,6 +163,25 @@ td.mono, .mono { font-family: "Cascadia Mono", Consolas, "Courier New", monospac
 .table-wrap { overflow-x: auto; }
 .empty { color: var(--muted); padding: 18px 0; }
 
+.catalog-table input[type=text],
+.catalog-table input[type=number],
+.catalog-table select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: .82rem;
+}
+.catalog-table select { min-width: 120px; }
+.catalog-table td:first-child { min-width: 125px; }
+.catalog-table input[type=checkbox] { width: 18px; height: 18px; }
+.catalog-actions { display: flex; gap: 4px; flex-wrap: nowrap; }
+.catalog-actions-vertical { flex-direction: column; align-items: stretch; margin-top: 6px; }
+.catalog-actions-vertical .btn { width: 100%; }
+
 form.inline-form { display: inline; margin: 0; }
 .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 14px; }
 .field { display: flex; flex-direction: column; gap: 4px; }

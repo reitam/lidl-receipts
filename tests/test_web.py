@@ -43,6 +43,10 @@ HTML_OTHER = """<html><body><pre>
 <span class="article" data-art-id="1234567" data-unit-price="1499,00" data-tax-type="C" data-art-description="BOR">BOR  1&nbsp;499  C00</span>
 </pre></body></html>"""
 
+HTML_SODA = """<html><body><pre>
+<span class="article" data-art-id="0537819" data-unit-price="14999,00" data-tax-type="C" data-art-description="SODASTREAM' '0537819">SODASTREAM 14999  C00</span>
+</pre></body></html>"""
+
 
 def receipt(
     receipt_id: str,
@@ -325,6 +329,7 @@ class WebTestCase(unittest.TestCase):
             "/reports",
             "/reports/warranty",
             "/reports/warranty/szabalyok",
+            "/katalogus",
             "/settings",
             "/auth",
             "/jobs",
@@ -339,7 +344,7 @@ class WebTestCase(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, path)
         health = client.get("/health").json()
         self.assertEqual(health["receipts"], 3)
-        self.assertEqual(health["version"], "2.4.3")
+        self.assertEqual(health["version"], "2.5.0-dev")
         self.assertIn("JPG letöltése", client.get("/receipts/T1").text)
         preview = client.get("/receipts/T1/preview")
         self.assertIn("BIZONYLAT MÁSOLAT", preview.text)
@@ -393,6 +398,77 @@ class WebTestCase(unittest.TestCase):
         self.assertIn("2026-12-04 20:00", page)
         self.assertIn("ütemezett", page)
         self.assertNotIn("Utolsó letöltés", page)
+
+    @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
+    def test_catalog_update_invalidates_food_index(self) -> None:
+        self.store.catalog()
+        before = [
+            row for row in self.store.item_rows() if row["art_id"] == "1234567"
+        ][0]
+        self.assertEqual(before["category"], "Food")
+        self.store.update_catalog_entry(
+            "1234567",
+            food="Non Food",
+            technical=False,
+            warranty_years=0,
+            status="approved",
+        )
+        after = [
+            row for row in self.store.item_rows() if row["art_id"] == "1234567"
+        ][0]
+        self.assertEqual(after["category"], "Non Food")
+
+    @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
+    def test_catalog_pending_approval_flow(self) -> None:
+        client, auth = self.client()
+        # Az első betöltés felépíti a katalógust a meglévő archívumból.
+        first = client.get("/katalogus")
+        self.assertEqual(first.status_code, 200)
+        self.assertIn("Cikkszám-katalógus", first.text)
+
+        # Új nyugta új cikkszámmal -> pending, nem automatikusan jóváhagyott.
+        new_receipt = receipt(
+            "T4", "2026-12-08T17:19:35", 14999.0, "Tatabánya, Győri út", HTML_SODA
+        )
+        receipts_dir = self.data_dir / "receipts" / "HU"
+        (receipts_dir / "T4.json").write_text(
+            json.dumps(new_receipt, ensure_ascii=False), encoding="utf-8"
+        )
+
+        pending = client.get("/katalogus?status=pending")
+        self.assertIn("0537819", pending.text)
+        self.assertIn("Jóváhagyásra vár", pending.text)
+
+        warranty = client.get("/reports/warranty?status=all")
+        self.assertIn("SODASTREAM", warranty.text)
+        self.assertIn("Új cikkszám", warranty.text)
+
+        response = client.post(
+            "/katalogus/0537819",
+            data={
+                "csrf": auth.csrf,
+                "name": "SodaStream szódagép",
+                "food": "Non Food",
+                "technical": "1",
+                "warranty_years": "3",
+                "category": "Háztartási gép",
+                "action": "approve",
+                "status_filter": "pending",
+                "q": "",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        catalog = self.store.catalog()
+        entry = catalog["articles"]["0537819"]
+        self.assertEqual(entry["status"], "approved")
+        self.assertEqual(entry["name"], "SodaStream szódagép")
+        self.assertEqual(entry["warranty_years"], 3)
+
+        approved = client.get("/katalogus?status=approved")
+        self.assertIn("SodaStream szódagép", approved.text)
+        warranty_after = client.get("/reports/warranty?status=all")
+        self.assertNotIn("Új cikkszám", warranty_after.text)
 
     @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
     def test_warranty_rules_page(self) -> None:

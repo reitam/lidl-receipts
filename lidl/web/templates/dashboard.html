@@ -20,6 +20,13 @@
 </div>
 {% endif %}
 
+{% if catalog_pending %}
+<div class="flash info" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+  <span><b>{{ catalog_pending }} cikkszám</b> vár jóváhagyásra a termékkatalógusban.</span>
+  <a class="btn small" href="/katalogus?status=pending">Jóváhagyás</a>
+</div>
+{% endif %}
+
 <section class="cards five">
   <div class="card stat">
     <span>Bejelentkezés</span>

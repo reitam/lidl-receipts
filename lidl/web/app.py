@@ -25,6 +25,7 @@ from fastapi.templating import Jinja2Templates
 
 from .. import __version__, config
 from ..auth import AuthError, TokenStore, refresh_access_token
+from ..catalog import catalog_counts, matching_rows, valid_food
 from ..jobs import ACTIONS, SYNC_ACTIONS, JobManager
 from ..notify import send as send_notify
 from ..receipt import receipt_datetime, receipt_total
@@ -143,6 +144,7 @@ def create_app(
             "data_dir": store.data_dir,
             "output_dir": store.output_dir,
             "token_exists": store.token_exists(),
+            "catalog_pending": store.catalog_pending_count(),
             "current_job": manager.current(),
             "next_run": next_run_at(settings),
             "active": "",
@@ -722,6 +724,87 @@ def create_app(
             pages=pages,
             summary=summary,
         )
+
+    # -- cikkszám-katalógus -------------------------------------------
+    @app.get("/katalogus", response_class=HTMLResponse)
+    def catalog_page(request: Request, status: str = "pending", q: str = ""):
+        status = status if status in ("pending", "approved", "rejected", "all") else "pending"
+        catalog = store.catalog()
+        counts = catalog_counts(catalog)
+        rows = matching_rows(catalog, status, q)
+        matching_total = len(rows)
+        if status == "approved" and len(rows) > 300:
+            rows = rows[:300]
+        return page(
+            request,
+            "catalog.html",
+            active="catalog",
+            rows=rows,
+            counts=counts,
+            status=status,
+            q=q,
+            matching_total=matching_total,
+        )
+
+    @app.post("/katalogus/{article_id}")
+    def catalog_update(
+        request: Request,
+        article_id: str,
+        name: str = Form(""),
+        food: str = Form(""),
+        technical: str = Form(""),
+        warranty_years: str = Form(""),
+        category: str = Form(""),
+        action: str = Form("save"),
+        status_filter: str = Form("pending"),
+        q: str = Form(""),
+        csrf: str = Form(""),
+    ):
+        if not auth.csrf_ok(csrf):
+            return csrf_failed(request)
+        status_filter = (
+            status_filter
+            if status_filter in ("pending", "approved", "rejected", "all")
+            else "pending"
+        )
+        catalog = store.catalog()
+        entry = catalog.get("articles", {}).get(article_id)
+        if not isinstance(entry, dict):
+            return flash("/katalogus", "Ismeretlen cikkszám.", "err", status=status_filter, q=q)
+
+        if action == "reject":
+            store.update_catalog_entry(article_id, status="rejected", source="manual")
+            return flash("/katalogus", "Cikkszám elutasítva.", "ok", status=status_filter, q=q)
+
+        technical_flag = bool(technical)
+        years_raw = str(warranty_years or "").strip()
+        if years_raw.isdigit():
+            years = max(0, min(20, int(years_raw)))
+        else:
+            years = 3 if technical_flag else 0
+
+        fields = {
+            "name": str(name or "").strip()[:120] or str(entry.get("name") or article_id),
+            "food": valid_food(food or str(entry.get("food") or "")),
+            "technical": technical_flag,
+            "warranty_years": years,
+            "category": str(category or "").strip()[:80],
+            "source": "manual",
+        }
+        if action == "approve":
+            fields.update(
+                {
+                    "status": "approved",
+                    "approved_at": datetime.now().date().isoformat(),
+                    "confidence": "Biztos",
+                }
+            )
+            message = "Cikkszám jóváhagyva."
+        else:
+            fields["status"] = str(entry.get("status") or "pending")
+            message = "Cikkszám mentve."
+        store.update_catalog_entry(article_id, **fields)
+        return flash("/katalogus", message, "ok", status=status_filter, q=q)
 
     # -- kimutatások ---------------------------------------------------
     @app.get("/reports", response_class=HTMLResponse)

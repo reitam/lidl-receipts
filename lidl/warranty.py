@@ -14,7 +14,7 @@ from collections import defaultdict
 from datetime import date, datetime
 from pathlib import Path
 
-from .receipt import parse_items, receipt_datetime, store_name
+from .receipt import clean_item_name, parse_items, receipt_datetime, store_name
 from .render import pdf_path_for
 
 
@@ -331,8 +331,10 @@ def build_warranty_rows(
     receipts: list[dict],
     output_root: Path,
     overrides: dict[str, str] | None = None,
+    catalog: dict | None = None,
 ) -> list[dict]:
     overrides = overrides or {}
+    articles = (catalog or {}).get("articles", {})
     today = date.today()
     rows: list[dict] = []
     for receipt in receipts:
@@ -340,38 +342,62 @@ def build_warranty_rows(
         if moment is None:
             continue
         purchase = moment.date()
-        expiry = _add_years(purchase, 3)
-        days_left = (expiry - today).days
-        status = "Aktív" if days_left >= 0 else "Lejárt"
         pdf_path = pdf_path_for(receipt, Path(output_root))
         store = store_name(receipt)
         receipt_id = str(receipt.get("id") or "")
         for item in parse_items(receipt):
-            classified = classify_item(item["name"])
-            if classified is None:
+            article_id = str(item.get("art_id") or "")
+            raw_name = str(item.get("name") or "")
+            entry = articles.get(article_id) if article_id else None
+            entry_status = str((entry or {}).get("status") or "")
+            catalog_status = ""
+
+            if entry_status == "rejected":
                 continue
-            auto_interpretation, confidence, category = classified
+
+            if entry_status in ("approved", "pending"):
+                warranty_years = int(entry.get("warranty_years") or 0)
+                if warranty_years <= 0:
+                    continue
+                auto_interpretation = str(entry.get("name") or raw_name)
+                confidence = str(entry.get("confidence") or "Bizonytalan")
+                category = str(entry.get("category") or "")
+                catalog_status = entry_status
+                note = "Cikkszám-katalógusból."
+                if entry_status == "pending":
+                    note = "Új cikkszám, jóváhagyásra vár."
+            else:
+                classified = classify_item(raw_name)
+                if classified is None:
+                    continue
+                auto_interpretation, confidence, category = classified
+                warranty_years = 3
+                if confidence == "Biztos":
+                    note = "Egyértelmű terméknév a nyugtán."
+                elif confidence == "Valószínű":
+                    note = "A terméknév a nyugtán rövidített; cikkszám/ár alapján következtetés."
+                else:
+                    note = "A blokkról nem derül ki egyértelműen; következtetés, nem hivatalos terméknév."
+
+            expiry = _add_years(purchase, warranty_years)
+            days_left = (expiry - today).days
+            status = "Aktív" if days_left >= 0 else "Lejárt"
             key = warranty_row_key(receipt_id, item)
             manual_interpretation = overrides.get(key, "")
             interpretation = manual_interpretation or auto_interpretation
             if manual_interpretation:
                 note = "Kézi értelmezés."
-            elif confidence == "Biztos":
-                note = "Egyértelmű terméknév a nyugtán."
-            elif confidence == "Valószínű":
-                note = "A terméknév a nyugtán rövidített; cikkszám/ár alapján következtetés."
-            else:
-                note = "A blokkról nem derül ki egyértelműen; következtetés, nem hivatalos terméknév."
+
             rows.append(
                 {
                     "date": purchase,
                     "store": store,
-                    "original": item["name"],
+                    "original": clean_item_name(raw_name, article_id),
                     "interpretation": interpretation,
                     "auto_interpretation": auto_interpretation,
                     "manual": bool(manual_interpretation),
                     "key": key,
-                    "article_id": str(item.get("art_id") or ""),
+                    "article_id": article_id,
                     "price": float(item["line_total"]),
                     "expiry": expiry,
                     "status": status,
@@ -381,6 +407,8 @@ def build_warranty_rows(
                     "pdf": pdf_path,
                     "receipt_id": receipt_id,
                     "note": note,
+                    "catalog_status": catalog_status,
+                    "warranty_years": warranty_years,
                 }
             )
     rows.sort(key=lambda row: (row["date"], row["original"]), reverse=True)
@@ -558,8 +586,8 @@ def _write_methodology(ws) -> None:
         "A kimutatás a Lidl Plus-ból letöltött nyugták tételsorai alapján készült.",
         "A nyugtán a terméknevek gyakran rövidítettek. Az „Eredeti tételnév” oszlop a nyugtán szereplő szöveg, az „Értelmezés (mi lehet)” oszlop következtetés, nem a gyártó hivatalos termékneve.",
         "Bizonyosság: Biztos = egyértelmű terméknév; Valószínű = rövidített, de jellegzetes név; Bizonytalan = a blokkból nem derül ki egyértelműen.",
-        "A garancia lejárata a vásárlás napja + 3 év. A tényleges garancia a termék csomagolásán / garancialevelén szereplő feltételek szerint alakulhat.",
-        "A 3 éves garancia a Lidl non-food / műszaki cikkeire jellemző; egyes termékeknél ettől eltérhet.",
+        "A garancia lejárata a vásárlás napja + a cikkszám-katalógusban megadott garanciaév (ha nincs katalógusbejegyzés, alapból 3 év). A tényleges garancia a termék csomagolásán / garancialevelén szereplő feltételek szerint alakulhat.",
+        "A 3 éves garancia a Lidl non-food / műszaki cikkeire jellemző; egyes termékeknél ettől eltérhet. A katalógusban ruházatra például 2 év is beállítható.",
         "A „Nyugta PDF” hivatkozás a helyi nyugtak mappára mutat. Ha átmozgatod a mappát vagy másik gépre viszed, a hivatkozások elavulhatnak.",
         "A kimutatás nem tartalmazza az élelmiszereket, a ruházatot, a háztartási fogyóeszközöket, a játékokat és a nyilvánvaló kiegészítőket.",
         "A besorolás szabályalapú; ha egy tétel hiányzik vagy hibásan szerepel, a lidl/warranty.py szabályai igazíthatók.",

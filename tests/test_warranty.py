@@ -123,7 +123,7 @@ class BuildWarrantyRowsTests(unittest.TestCase):
             rows = build_warranty_rows([receipt], Path(directory))
         self.assertEqual(len(rows), 1)
         row = rows[0]
-        self.assertEqual(row["original"], "SODASTREAM' '0537819")
+        self.assertEqual(row["original"], "SODASTREAM")
         self.assertEqual(row["interpretation"], "Szódagép (SodaStream)")
         self.assertEqual(row["article_id"], "0537819")
         self.assertEqual(row["price"], 14999.0)

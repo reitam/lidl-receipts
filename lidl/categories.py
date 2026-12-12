@@ -163,8 +163,25 @@ def _norm(text: object) -> str:
     return text.lower()
 
 
-def classify_food(name: str) -> str:
-    """Food vagy Non Food kategória egy nyugtatétel neve alapján."""
+def classify_food(
+    name: str,
+    article_id: str = "",
+    catalog: dict | None = None,
+) -> str:
+    """Food vagy Non Food kategória egy nyugtatétel neve alapján.
+
+    Ha van jóváhagyott (vagy még jóváhagyásra váró, provizórikus) katalógus-
+    bejegyzés a cikkszámhoz, az elsőbbséget élvez a kulcsszavas besorolással
+    szemben.
+    """
+    article_id = str(article_id or "")
+    if article_id and catalog:
+        entry = catalog.get("articles", {}).get(article_id)
+        if isinstance(entry, dict) and entry.get("status") in ("approved", "pending"):
+            food = entry.get("food")
+            if food in (FOOD, NON_FOOD):
+                return food
+
     raw = str(name or "").lower()
     for marker, category in _SPECIAL_RAW:
         if marker in raw:

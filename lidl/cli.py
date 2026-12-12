@@ -12,6 +12,7 @@ from pathlib import Path
 from . import config
 from .api import ApiError, LidlClient, fetch_all
 from .auth import AuthError, TokenStore, login_capture, login_manual
+from .catalog import CATALOG_FILENAME, load_catalog, save_catalog, sync_catalog
 from .export import export_index
 from .receipt import enrich_receipts, receipt_datetime, receipt_total
 from .render import render_receipts
@@ -240,10 +241,16 @@ def cmd_warranty(args: argparse.Namespace) -> int:
     if not receipts:
         print("Nincs letöltött nyugta. Futtasd előbb: python -m lidl fetch")
         return 1
+    catalog_path = DATA_DIR / CATALOG_FILENAME
+    first_time = not catalog_path.is_file()
+    catalog = load_catalog(catalog_path)
+    if sync_catalog(catalog, receipts, bootstrap_approved=first_time):
+        save_catalog(catalog_path, catalog)
     rows = build_warranty_rows(
         receipts,
         OUTPUT_DIR,
         overrides=load_overrides(DATA_DIR / OVERRIDES_FILENAME),
+        catalog=catalog,
     )
     output = getattr(args, "output", None) or (
         OUTPUT_DIR / f"muszaki_garancia_{args.country.upper()}.xlsx"

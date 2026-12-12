@@ -4,7 +4,14 @@
 {% block content %}
 <p class="hint" style="margin-bottom:6px;"><a href="/reports">← Vissza a kimutatásokhoz</a></p>
 <h1>Műszaki garancia</h1>
-<p class="sub">{{ total }} tétel · {{ active_count }} aktív · a vásárlás napja + 3 év.</p>
+<p class="sub">{{ total }} tétel · {{ active_count }} aktív · a vásárlás napja + a katalógusban megadott garanciaév (alapból 3 év).</p>
+
+{% if catalog_pending %}
+<div class="flash info" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+  <span><b>{{ catalog_pending }} új cikkszám</b> vár jóváhagyásra; a hozzá tartozó sorok „Új cikkszám” jelvénnyel látszanak.</span>
+  <a class="btn small" href="/katalogus?status=pending">Jóváhagyás</a>
+</div>
+{% endif %}
 
 <div class="filters">
   <div class="btn-row">
@@ -22,6 +29,7 @@
   </form>
   <a class="btn" href="/files/warranty_xlsx">Excel letöltése</a>
   <a class="btn" href="/reports/warranty/szabalyok">Szabályok</a>
+  <a class="btn" href="/katalogus?status=pending">Cikkszámok{% if catalog_pending %} ({{ catalog_pending }}){% endif %}</a>
 </div>
 
 <div class="panel" style="margin-top:0;">
@@ -65,12 +73,15 @@
               {% endif %}
             </form>
           </td>
-          <td class="mono">{{ row.article_id }}</td>
+          <td class="mono"><a href="/katalogus?q={{ row.article_id }}">{{ row.article_id }}</a></td>
           <td class="num">{{ row.price|ft }}</td>
           <td style="white-space:nowrap;">{{ row.expiry|dt("%Y-%m-%d") }}</td>
           <td class="num">{{ row.days_left }}</td>
           <td>
             <span class="badge {{ 'ok' if row.status == 'Aktív' else 'bad' }}">{{ row.status }}</span>
+            {% if row.catalog_status == 'pending' %}
+            <span class="badge run">Új cikkszám</span>
+            {% endif %}
           </td>
           <td class="num">
             <a class="btn small" href="/receipts/{{ row.receipt_id }}">Nyugta</a>

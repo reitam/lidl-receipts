@@ -253,6 +253,22 @@ def parse_items(receipt: dict) -> list[dict]:
     return _json_items(receipt)
 
 
+def clean_item_name(name: str, article_id: str = "") -> str:
+    """A nyugta leírásáról levágja a végére fűzött cikkszámot.
+
+    A Lidl HTML-ben a rövidített neveknél gyakran ott van a cikkszám is,
+    például ``HÚSKÉS KÉS' '0544981`` vagy ``METSZŐOLLÓ 0374135``.
+    A megjelenítéshez a cikkszám nélküli nevet használjuk; a cikkszám
+    külön mezőben marad.
+    """
+    text = str(name or "").strip()
+    article_id = str(article_id or "").strip()
+    if text and article_id and article_id.isdigit():
+        text = re.sub(r"['\s]+" + re.escape(article_id) + r"\s*$", "", text)
+    cleaned = text.strip(" '\t")
+    return cleaned or str(name or "").strip()
+
+
 def safe_filename(text: str, max_length: int = 60) -> str:
     normalized = unicodedata.normalize("NFKD", str(text))
     ascii_text = normalized.encode("ascii", "ignore").decode("ascii")

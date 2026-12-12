@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}Cikkszám-katalógus · Lidl nyugták{% endblock %}
+
+{% block content %}
+<h1>Cikkszám-katalógus</h1>
+<p class="sub">
+  {{ counts.all }} cikkszám ·
+  {{ counts.pending }} jóváhagyásra vár ·
+  {{ counts.approved }} jóváhagyott ·
+  {{ counts.rejected }} elutasított
+</p>
+
+<div class="flash info" style="font-size:.88rem;">
+  Az új cikkszámok <b>jóváhagyásra várnak</b>, de a javaslattal
+  provizórikusan megjelennek a garanciatáblában „Új cikkszám” jelvénnyel.
+  A jóváhagyás véglegesíti a nevet, a kategóriát és a garanciaéveket.
+  A „nem műszaki” beállítás is jóváhagyás: ilyenkor a tétel nem kerül a
+  garanciatáblába.
+</div>
+
+<div class="filters">
+  <div class="btn-row">
+    <a class="btn small {{ 'primary' if status == 'pending' else '' }}" href="/katalogus?status=pending{% if q %}&q={{ q|urlencode }}{% endif %}">Jóváhagyásra vár ({{ counts.pending }})</a>
+    <a class="btn small {{ 'primary' if status == 'approved' else '' }}" href="/katalogus?status=approved{% if q %}&q={{ q|urlencode }}{% endif %}">Jóváhagyott ({{ counts.approved }})</a>
+    <a class="btn small {{ 'primary' if status == 'rejected' else '' }}" href="/katalogus?status=rejected{% if q %}&q={{ q|urlencode }}{% endif %}">Elutasított ({{ counts.rejected }})</a>
+    <a class="btn small {{ 'primary' if status == 'all' else '' }}" href="/katalogus?status=all{% if q %}&q={{ q|urlencode }}{% endif %}">Mind ({{ counts.all }})</a>
+  </div>
+  <form class="filters" method="get" action="/katalogus" style="margin:0;">
+    <input type="hidden" name="status" value="{{ status }}">
+    <div class="field grow">
+      <label for="q">Keresés</label>
+      <input id="q" type="text" name="q" value="{{ q }}" placeholder="cikkszám, név, kategória…">
+    </div>
+    <button class="btn primary" type="submit">Keresés</button>
+  </form>
+  <a class="btn" href="/reports/warranty">Garancia tábla</a>
+</div>
+
+{% if status == 'approved' and matching_total > rows|length %}
+<p class="hint">Az első {{ rows|length }} találat látszik a {{ matching_total }}-ból; használd a keresést a szűkítéshez.</p>
+{% endif %}
+
+<div class="panel" style="margin-top:0;">
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="catalog-table">
+      <thead>
+        <tr>
+          <th>Cikkszám</th>
+          <th>Nyugtán látott név</th>
+          <th>Kanonikus név</th>
+          <th>Food / Non Food</th>
+          <th>Műszaki</th>
+          <th>Kategória</th>
+          <th class="num">Gari év</th>
+          <th>Állapot</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td class="mono">
+            <form id="cf-{{ row.article_id }}" method="post" action="/katalogus/{{ row.article_id }}">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="status_filter" value="{{ status }}">
+              <input type="hidden" name="q" value="{{ q }}">
+            </form>
+            {{ row.article_id }}
+            <div class="hint" style="font-size:.7rem;" title="Első látás: {{ row.first_seen }}">Utolsó: {{ row.last_seen }}</div>
+            <div class="catalog-actions catalog-actions-vertical">
+              <button form="cf-{{ row.article_id }}" class="btn small primary" type="submit" name="action" value="approve">Jóváhagyás</button>
+              <button form="cf-{{ row.article_id }}" class="btn small" type="submit" name="action" value="save">Mentés</button>
+              {% if row.status != 'rejected' %}
+              <button form="cf-{{ row.article_id }}" class="btn small danger" type="submit" name="action" value="reject">Elutasítás</button>
+              {% endif %}
+            </div>
+          </td>
+          <td>
+            {% for alias in row.aliases %}
+            <div class="mono" style="font-size:.76rem;">{{ alias }}</div>
+            {% endfor %}
+          </td>
+          <td>
+            <input form="cf-{{ row.article_id }}" type="text" name="name" value="{{ row.name }}" maxlength="120" style="min-width:180px;">
+            {% if status == 'pending' and row.suggested %}
+            <div class="hint" style="font-size:.72rem; margin-top:4px;">
+              Javaslat: {{ row.suggested.name }} · {{ row.suggested.food }} ·
+              {{ 'műszaki' if row.suggested.technical else 'nem műszaki' }} ·
+              {{ row.suggested.warranty_years }} év
+            </div>
+            {% endif %}
+          </td>
+          <td>
+            <select form="cf-{{ row.article_id }}" name="food">
+              <option value="Food" {% if row.food == 'Food' %}selected{% endif %}>Food</option>
+              <option value="Non Food" {% if row.food == 'Non Food' %}selected{% endif %}>Non Food</option>
+            </select>
+          </td>
+          <td style="text-align:center;">
+            <input form="cf-{{ row.article_id }}" type="checkbox" name="technical" value="1" {% if row.technical %}checked{% endif %}>
+          </td>
+          <td>
+            <input form="cf-{{ row.article_id }}" type="text" name="category" value="{{ row.category }}" maxlength="80" style="min-width:120px;">
+          </td>
+          <td class="num">
+            <input form="cf-{{ row.article_id }}" type="number" name="warranty_years" value="{{ row.warranty_years }}" min="0" max="20" style="width:64px;">
+          </td>
+          <td>
+            <span class="badge {{ 'run' if row.status == 'pending' else ('ok' if row.status == 'approved' else 'bad') }}">
+              {{ {'pending': 'Jóváhagyásra vár', 'approved': 'Jóváhagyott', 'rejected': 'Elutasított'}.get(row.status, row.status) }}
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">
+    {% if status == 'pending' %}
+    Nincs jóváhagyásra váró cikkszám. 🎉
+    {% else %}
+    Nincs a szűrésnek megfelelő cikkszám.
+    {% endif %}
+  </p>
+  {% endif %}
+</div>
+
+<p class="hint" style="margin-top:12px;">
+  A katalógus a <code>data/article_catalog.json</code> fájlban él. A meglévő
+  archívum cikkszámai induláskor jóváhagyott alapállapotba kerülnek; a később
+  beérkező új cikkszámok mindig jóváhagyásra várnak.
+</p>
+{% endblock %}
