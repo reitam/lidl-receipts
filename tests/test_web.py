@@ -344,7 +344,7 @@ class WebTestCase(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, path)
         health = client.get("/health").json()
         self.assertEqual(health["receipts"], 3)
-        self.assertEqual(health["version"], "2.5.0")
+        self.assertEqual(health["version"], "2.5.1")
         self.assertIn("JPG letöltése", client.get("/receipts/T1").text)
         preview = client.get("/receipts/T1/preview")
         self.assertIn("BIZONYLAT MÁSOLAT", preview.text)
@@ -417,6 +417,33 @@ class WebTestCase(unittest.TestCase):
             row for row in self.store.item_rows() if row["art_id"] == "1234567"
         ][0]
         self.assertEqual(after["category"], "Non Food")
+
+    @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
+    def test_catalog_approved_reset_returns_to_pending(self) -> None:
+        client, auth = self.client()
+        client.get("/katalogus")  # bootstrap
+        entry = self.store.catalog()["articles"]["0446001"]
+        self.assertEqual(entry["status"], "approved")
+
+        approved = client.get("/katalogus?status=approved")
+        self.assertIn('value="reset"', approved.text)
+        self.assertNotIn('value="reject"', approved.text)
+
+        response = client.post(
+            "/katalogus/0446001",
+            data={
+                "csrf": auth.csrf,
+                "status_filter": "approved",
+                "q": "",
+                "action": "reset",
+            },
+            follow_redirects=True,
+        )
+        self.assertEqual(response.status_code, 200)
+        entry = self.store.catalog()["articles"]["0446001"]
+        self.assertEqual(entry["status"], "pending")
+        self.assertEqual(entry["approved_at"], "")
+        self.assertIn("0446001", client.get("/katalogus?status=pending").text)
 
     @unittest.skipIf(TestClient is None, "fastapi/httpx nincs telepítve")
     def test_food_category_forces_no_warranty(self) -> None:

@@ -787,6 +787,21 @@ def create_app(
             store.update_catalog_entry(article_id, status="rejected", source="manual")
             return flash("/katalogus", "Cikkszám elutasítva.", "ok", status=status_filter, q=q)
 
+        if action == "reset":
+            store.update_catalog_entry(
+                article_id,
+                status="pending",
+                approved_at="",
+                source="manual",
+            )
+            return flash(
+                "/katalogus",
+                "Cikk visszaállítva jóváhagyásra.",
+                "ok",
+                status=status_filter,
+                q=q,
+            )
+
         food_value = valid_food(food or str(entry.get("food") or ""))
         technical_flag = bool(technical)
         settings = settings_loader()

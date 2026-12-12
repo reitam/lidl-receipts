@@ -55,6 +55,7 @@
           <th>Kategória</th>
           <th class="num">Gari év</th>
           <th>Állapot</th>
+          <th>Műveletek</th>
         </tr>
       </thead>
       <tbody>
@@ -68,13 +69,6 @@
             </form>
             {{ row.article_id }}
             <div class="hint" style="font-size:.7rem;" title="Első látás: {{ row.first_seen }}">Utolsó: {{ row.last_seen }}</div>
-            <div class="catalog-actions catalog-actions-vertical">
-              <button form="cf-{{ row.article_id }}" class="btn small primary" type="submit" name="action" value="approve">Jóváhagyás</button>
-              <button form="cf-{{ row.article_id }}" class="btn small" type="submit" name="action" value="save">Mentés</button>
-              {% if row.status != 'rejected' %}
-              <button form="cf-{{ row.article_id }}" class="btn small danger" type="submit" name="action" value="reject">Elutasítás</button>
-              {% endif %}
-            </div>
           </td>
           <td>
             {% for alias in row.aliases %}
@@ -117,6 +111,35 @@
             <span class="badge {{ 'run' if row.status == 'pending' else ('ok' if row.status == 'approved' else 'bad') }}">
               {{ {'pending': 'Jóváhagyásra vár', 'approved': 'Jóváhagyott', 'rejected': 'Elutasított'}.get(row.status, row.status) }}
             </span>
+          </td>
+          <td>
+            <div class="catalog-actions">
+              {% if row.status == 'pending' %}
+              <button form="cf-{{ row.article_id }}" class="btn small primary icon-btn" type="submit" name="action" value="approve" title="Jóváhagyás" aria-label="Jóváhagyás">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+              </button>
+              <button form="cf-{{ row.article_id }}" class="btn small icon-btn" type="submit" name="action" value="save" title="Mentés" aria-label="Mentés">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h7V3"/><path d="M8 21v-7h8v7"/></svg>
+              </button>
+              <button form="cf-{{ row.article_id }}" class="btn small danger icon-btn" type="submit" name="action" value="reject" title="Elutasítás" aria-label="Elutasítás">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+              </button>
+              {% elif row.status == 'approved' %}
+              <button form="cf-{{ row.article_id }}" class="btn small icon-btn" type="submit" name="action" value="save" title="Mentés" aria-label="Mentés">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h7V3"/><path d="M8 21v-7h8v7"/></svg>
+              </button>
+              <button form="cf-{{ row.article_id }}" class="btn small danger icon-btn" type="submit" name="action" value="reset" title="Törlés / vissza a jóváhagyásra várók közé" aria-label="Törlés, vissza a jóváhagyásra várók közé">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m6 6 1 15h10l1-15"/></svg>
+              </button>
+              {% else %}
+              <button form="cf-{{ row.article_id }}" class="btn small primary icon-btn" type="submit" name="action" value="approve" title="Visszaállítás jóváhagyásra" aria-label="Visszaállítás jóváhagyásra">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+              </button>
+              <button form="cf-{{ row.article_id }}" class="btn small danger icon-btn" type="submit" name="action" value="reset" title="Törlés / vissza a jóváhagyásra várók közé" aria-label="Törlés, vissza a jóváhagyásra várók közé">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m6 6 1 15h10l1-15"/></svg>
+              </button>
+              {% endif %}
+            </div>
           </td>
         </tr>
         {% endfor %}
