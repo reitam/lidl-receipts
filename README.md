@@ -39,6 +39,11 @@ vagy személyes adat).
 - **Garancia-kimutatás** – a műszaki/szerszám jellegű tételek 3 éves
   garanciával, aktív/lejárt bontásban, a besorolási szabályok külön, kereshető
   felületi oldalával.
+- **Cikkszám-katalógus** – cikkszámonként kanonikus név, Food/Non Food,
+  műszaki/garanciás jelölés, kategória és garanciaév. Az új cikkszámok
+  jóváhagyásra várnak; a meglévő archívum cikkszámai bootstrapból
+  jóváhagyottak. A Food/Non Food kimutatások és a garanciatábla is ezt
+  használja.
 - **Webes felület** – áttekintés, kereshető nyugtalista (a tételek között is),
   nyugta-előnézet, PDF/JPG/JSON letöltés, **tételkereső Food / Non Food
   bontással és éves/havi összesítővel**, riportok, futásnapló, beállítások.

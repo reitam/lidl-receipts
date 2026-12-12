@@ -273,9 +273,29 @@ A felület:
 - **Kimutatások** – jegyzék, garancia (aktív/lejárt, kereshető),
   Excel/CSV letöltéssel; a garancia oldalról nyílik a besorolási
   szabályrendszer kereshető, olvasható listája.
+- **Cikkszámok** – cikkszám-katalógus: új cikkszámok jóváhagyása,
+  Food/Non Food, műszaki/garanciás jelölés, kategória és garanciaév.
 - **Futások** – az utolsó 50 feladat naplóval.
 - **Lidl fiók** – bejelentkezés a callback URL beillesztésével.
-- **Beállítások** – napi ütemezés, ntfy értesítés.
+- **Beállítások** – napi ütemezés, ntfy értesítés, egyedi cikkszám-kategóriák.
+
+### Cikkszám-katalógus
+
+A **Cikkszámok** oldal (`/katalogus`) cikkszámonként tárolja a termék
+kanonikus nevét, Food / Non Food besorolását, műszaki/garanciás jelölését,
+kategóriáját és garanciaéveit.
+
+- Az első betöltéskor a meglévő archívum cikkszámai **jóváhagyott
+  alapállapotba** kerülnek; a később beérkező új cikkszámok **jóváhagyásra
+  várnak**.
+- A pending cikkek a javaslattal provizórikusan megjelennek a
+  garanciatáblában „Új cikkszám” jelvénnyel; a jóváhagyás véglegesít.
+- **Food** esetén nincs műszaki/garancia: a mezők letiltottak, a tétel a
+  garanciatáblába nem kerülhet be.
+- A kategória zárt lista; egyedi kategóriákat a **Beállítások →
+  Cikkszám-kategóriák** alatt lehet felvenni.
+- A Food / Non Food kimutatások és a garanciatábla is a katalógust
+  használja. A fájl: `data/article_catalog.json`.
 
 A szerver csak localhoston figyel; a terminálban `Ctrl+C`-vel állítható le.
 Haladóknak: `.\lidl.cmd dashboard` (helyi) vagy `.\lidl.cmd serve` (hálózat).

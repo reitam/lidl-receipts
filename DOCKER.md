@@ -28,7 +28,7 @@ Az első build 5–10 perc (Chromium + függőségek). Az image letöltési mér
 
 ```bash
 curl http://127.0.0.1:8765/health
-# {"status":"ok","version":"2.5.0-dev","token":false,"receipts":0,"pdfs":0,...}
+# {"status":"ok","version":"2.5.0","token":false,"receipts":0,"pdfs":0,...}
 ```
 
 Ezután: http://127.0.0.1:8765/
