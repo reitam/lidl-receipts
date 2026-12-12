@@ -178,6 +178,19 @@ td.mono, .mono { font-family: "Cascadia Mono", Consolas, "Courier New", monospac
 .catalog-table select { min-width: 120px; }
 .catalog-table td:first-child { min-width: 125px; }
 .catalog-table input[type=checkbox] { width: 18px; height: 18px; }
+.catalog-table input:disabled,
+.catalog-table select:disabled {
+  background: #eef2f7;
+  color: #94a3b8;
+  border: 1px dashed #cbd5e1;
+  cursor: not-allowed;
+  opacity: 1;
+}
+.catalog-table input[type=checkbox]:disabled {
+  filter: grayscale(1);
+  opacity: .45;
+  cursor: not-allowed;
+}
 .catalog-actions { display: flex; gap: 4px; flex-wrap: nowrap; }
 .catalog-actions-vertical { flex-direction: column; align-items: stretch; margin-top: 6px; }
 .catalog-actions-vertical .btn { width: 100%; }
