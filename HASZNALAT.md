@@ -308,6 +308,8 @@ bevásárlólista.
 - A sor eleji zöld pipa **megvételre** viszi a tételt; a piros kuka törli.
 - A megvásárolt szekcióban a tétel visszaállítható az aktív listára, vagy
   törölhető; a „Megvásároltak törlése” gomb az összeset törli.
+- A sor végi **ceruza** ikonnal a tétel neve és megjegyzése utólag is
+  szerkeszthető (Mentés/Mégse).
 - A navban a **Lista** badge az aktív tételek számát mutatja.
 - A lista a `data/shopping_list.json` fájlban tárolódik, és a Backrest
   mentésbe is bekerül.

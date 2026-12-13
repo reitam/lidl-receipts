@@ -46,7 +46,8 @@ vagy személyes adat).
   használja.
 - **Bevásárlólista** – kompakt, blokk-szerű kézi lista (név + opcionális
   megjegyzés), megvéve/törlés, megvásárolt tételek visszaállítással és
-  törléssel; JSON-ban tárolva.
+  törléssel; a tételek utólag is szerkeszthetők (név/megjegyzés); JSON-ban
+  tárolva.
 - **Webes felület** – áttekintés, kereshető nyugtalista (a tételek között is),
   nyugta-előnézet, PDF/JPG/JSON letöltés, **tételkereső Food / Non Food
   bontással és éves/havi összesítővel**, riportok, futásnapló, beállítások.
