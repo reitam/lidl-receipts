@@ -872,14 +872,13 @@ def create_app(
     def shopping_add(
         request: Request,
         name: str = Form(""),
-        quantity: str = Form(""),
         note: str = Form(""),
         csrf: str = Form(""),
     ):
         if not auth.csrf_ok(csrf):
             return csrf_failed(request)
         try:
-            shopping.add(name, quantity, note)
+            shopping.add(name, note)
         except ValueError as exc:
             return flash("/bevasarlolista", str(exc), "err")
         return flash("/bevasarlolista", "Tétel hozzáadva.")

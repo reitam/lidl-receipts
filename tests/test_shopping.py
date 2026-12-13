@@ -16,13 +16,13 @@ class ShoppingListTests(unittest.TestCase):
         self._tmp.cleanup()
 
     def test_add_and_persist(self) -> None:
-        item = self.shopping.add("Tej", "2 l", "zsíros")
+        item = self.shopping.add("Tej", "zsíros")
         self.assertTrue(item["id"])
         self.assertEqual(item["name"], "Tej")
         self.assertEqual(self.shopping.count_active(), 1)
         reloaded = ShoppingList(self.path)
         self.assertEqual(reloaded.active()[0]["name"], "Tej")
-        self.assertEqual(reloaded.active()[0]["quantity"], "2 l")
+        self.assertEqual(reloaded.active()[0]["note"], "zsíros")
 
     def test_duplicate_active_is_rejected(self) -> None:
         self.shopping.add("Tej")
@@ -65,7 +65,34 @@ class ShoppingListTests(unittest.TestCase):
             self.shopping.add("   ")
 
     def test_file_shape(self) -> None:
-        self.shopping.add("Tej")
+        self.shopping.add("Tej", "zsíros")
         data = json.loads(self.path.read_text(encoding="utf-8"))
         self.assertEqual(data["version"], 1)
         self.assertEqual(len(data["items"]), 1)
+        item = data["items"][0]
+        self.assertEqual(set(item), {"id", "name", "note", "done"})
+
+    def test_old_quantity_is_migrated_to_note(self) -> None:
+        self.path.write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "items": [
+                        {
+                            "id": "abc",
+                            "name": "Tej",
+                            "quantity": "2 l",
+                            "note": "zsíros",
+                            "done": False,
+                            "created_at": "2026-12-12T10:00:00",
+                            "done_at": "",
+                        }
+                    ],
+                }
+            ),
+            encoding="utf-8",
+        )
+        reloaded = ShoppingList(self.path)
+        item = reloaded.active()[0]
+        self.assertEqual(item["note"], "2 l · zsíros")
+        self.assertEqual(set(item), {"id", "name", "note", "done"})

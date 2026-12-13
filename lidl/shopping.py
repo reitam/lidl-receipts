@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import threading
 import uuid
-from datetime import datetime
 from pathlib import Path
 
 SHOPPING_FILENAME = "shopping_list.json"
@@ -42,15 +41,18 @@ class ShoppingList:
             name = str(item.get("name") or "").strip()
             if not name:
                 continue
+            note = str(item.get("note") or "").strip()
+            # Régi formátum: a mennyiség külön mező volt. Egyszeri átvétel
+            # a megjegyzésbe, hogy semmi ne vesszen el.
+            quantity = str(item.get("quantity") or "").strip()
+            if quantity:
+                note = f"{quantity} · {note}" if note else quantity
             items.append(
                 {
                     "id": str(item.get("id") or uuid.uuid4().hex),
                     "name": name[:120],
-                    "quantity": str(item.get("quantity") or "").strip()[:40],
-                    "note": str(item.get("note") or "").strip()[:200],
+                    "note": note[:200],
                     "done": bool(item.get("done")),
-                    "created_at": str(item.get("created_at") or ""),
-                    "done_at": str(item.get("done_at") or ""),
                 }
             )
         self._items = items
@@ -63,7 +65,6 @@ class ShoppingList:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "version": SHOPPING_VERSION,
-            "updated": datetime.now().isoformat(timespec="seconds"),
             "items": self._items or [],
         }
         temporary = self.path.with_name(self.path.name + ".tmp")
@@ -72,10 +73,6 @@ class ShoppingList:
             encoding="utf-8",
         )
         temporary.replace(self.path)
-
-    @staticmethod
-    def _now() -> str:
-        return datetime.now().isoformat(timespec="seconds")
 
     # -- olvasás -------------------------------------------------------
     def items(self) -> list[dict]:
@@ -86,19 +83,12 @@ class ShoppingList:
     def active(self) -> list[dict]:
         with self._lock:
             self._ensure()
-            return sorted(
-                (dict(item) for item in self._items or [] if not item["done"]),
-                key=lambda item: (item.get("created_at") or "", item["name"].casefold()),
-            )
+            return [dict(item) for item in self._items or [] if not item["done"]]
 
     def done(self) -> list[dict]:
         with self._lock:
             self._ensure()
-            return sorted(
-                (dict(item) for item in self._items or [] if item["done"]),
-                key=lambda item: (item.get("done_at") or "", item["name"].casefold()),
-                reverse=True,
-            )
+            return [dict(item) for item in self._items or [] if item["done"]]
 
     def count_active(self) -> int:
         with self._lock:
@@ -111,11 +101,10 @@ class ShoppingList:
             return sum(1 for item in self._items or [] if item["done"])
 
     # -- módosítás -----------------------------------------------------
-    def add(self, name: str, quantity: str = "", note: str = "") -> dict:
+    def add(self, name: str, note: str = "") -> dict:
         name = str(name or "").strip()[:120]
         if not name:
             raise ValueError("A termék neve kötelező.")
-        quantity = str(quantity or "").strip()[:40]
         note = str(note or "").strip()[:200]
         with self._lock:
             self._ensure()
@@ -127,11 +116,8 @@ class ShoppingList:
             item = {
                 "id": uuid.uuid4().hex,
                 "name": name,
-                "quantity": quantity,
                 "note": note,
                 "done": False,
-                "created_at": self._now(),
-                "done_at": "",
             }
             self._items = [*(self._items or []), item]
             self._save()
@@ -144,7 +130,6 @@ class ShoppingList:
                 if item["id"] != str(item_id):
                     continue
                 item["done"] = not item["done"]
-                item["done_at"] = self._now() if item["done"] else ""
                 self._save()
                 return item["done"]
         return None

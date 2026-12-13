@@ -529,18 +529,17 @@ class WebTestCase(unittest.TestCase):
             data={
                 "csrf": auth.csrf,
                 "name": "Tej",
-                "quantity": "2 l",
                 "note": "zsíros",
             },
             follow_redirects=True,
         )
         self.assertEqual(added.status_code, 200)
         self.assertIn("Tej", added.text)
-        self.assertIn("2 l", added.text)
+        self.assertIn("zsíros", added.text)
 
         duplicate = client.post(
             "/bevasarlolista/add",
-            data={"csrf": auth.csrf, "name": "TEJ", "quantity": "", "note": ""},
+            data={"csrf": auth.csrf, "name": "TEJ", "note": ""},
             follow_redirects=True,
         )
         self.assertIn("már szerepel", duplicate.text)
