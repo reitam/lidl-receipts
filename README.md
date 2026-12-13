@@ -18,9 +18,9 @@ Docker-támogatással.
 A felület bemutató, generált adatokkal (a repóban nem szerepel valódi nyugta
 vagy személyes adat).
 
-| Áttekintés | Tételek |
+| Áttekintés | Termékek |
 |---|---|
-| [![Áttekintés](docs/screenshots/dashboard.png)](docs/screenshots/dashboard.png) | [![Tételek](docs/screenshots/items.png)](docs/screenshots/items.png) |
+| [![Áttekintés](docs/screenshots/dashboard.png)](docs/screenshots/dashboard.png) | [![Termékek](docs/screenshots/items.png)](docs/screenshots/items.png) |
 
 | Nyugták | Nyugta részletei |
 |---|---|

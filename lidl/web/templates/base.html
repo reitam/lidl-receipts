@@ -19,7 +19,7 @@
     <nav>
       <a href="/" class="{% if active == 'dashboard' %}active{% endif %}">Áttekintés</a>
       <a href="/receipts" class="{% if active == 'receipts' %}active{% endif %}">Nyugták</a>
-      <a href="/items" class="{% if active == 'items' %}active{% endif %}">Tételek</a>
+      <a href="/items" class="{% if active == 'items' %}active{% endif %}">Termékek</a>
       <a href="/katalogus" class="{% if active == 'catalog' %}active{% endif %}">Cikkszámok{% if catalog_pending %} <span class="badge run">{{ catalog_pending }}</span>{% endif %}</a>
       <a href="/bevasarlolista" class="{% if active == 'shopping' %}active{% endif %}">Lista{% if shopping_active %} <span class="badge ok">{{ shopping_active }}</span>{% endif %}</a>
       <a href="/reports" class="{% if active == 'reports' %}active{% endif %}">Kimutatások</a>
