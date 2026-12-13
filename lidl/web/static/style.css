@@ -129,6 +129,8 @@ h2 { font-size: 1.05rem; margin: 0 0 4px; }
 .btn.accent { background: var(--accent); border-color: var(--accent-dark); color: #fff; }
 .btn.accent:hover { background: var(--accent-dark); }
 .btn.danger { background: #fee2e2; border-color: #fecaca; color: var(--red); }
+.btn.ok { background: #d1fae5; border-color: #a7f3d0; color: #065f46; }
+.btn.ok:hover { background: #bbf7d0; }
 .btn.small { padding: 5px 9px; font-size: .8rem; }
 .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
 
