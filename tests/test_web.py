@@ -364,7 +364,7 @@ class WebTestCase(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, path)
         health = client.get("/health").json()
         self.assertEqual(health["receipts"], 3)
-        self.assertEqual(health["version"], "2.6.3")
+        self.assertEqual(health["version"], "2.6.4")
         self.assertIn("Termékek", client.get("/items").text)
         self.assertIn("<title>Lidl nyugták</title>", client.get("/items").text)
         self.assertIn("<title>Lidl nyugták</title>", client.get("/reports").text)
@@ -568,6 +568,15 @@ class WebTestCase(unittest.TestCase):
         match = re.search(r"/bevasarlolista/([a-f0-9]+)/toggle", added.text)
         self.assertIsNotNone(match)
         item_id = match.group(1)
+        edited = client.post(
+            f"/bevasarlolista/{item_id}/edit",
+            data={"csrf": auth.csrf, "name": "Tej 2,8%", "note": "félzsíros"},
+            follow_redirects=True,
+        )
+        self.assertIn("Tétel módosítva", edited.text)
+        self.assertIn("félzsíros", edited.text)
+        self.assertIn("Tej 2,8%", edited.text)
+
         done = client.post(
             f"/bevasarlolista/{item_id}/toggle",
             data={"csrf": auth.csrf},

@@ -47,6 +47,24 @@ class ShoppingListTests(unittest.TestCase):
         self.assertEqual(self.shopping.count_done(), 0)
         self.assertEqual(self.shopping.count_active(), 1)
 
+    def test_update_name_and_note(self) -> None:
+        item = self.shopping.add("Tej")
+        updated = self.shopping.update(item["id"], "Tej 2,8%", "zsíros")
+        self.assertIsNotNone(updated)
+        self.assertEqual(updated["name"], "Tej 2,8%")
+        self.assertEqual(updated["note"], "zsíros")
+        reloaded = ShoppingList(self.path)
+        self.assertEqual(reloaded.active()[0]["note"], "zsíros")
+
+    def test_update_rejects_duplicate_active_name(self) -> None:
+        self.shopping.add("Tej")
+        other = self.shopping.add("Alma")
+        with self.assertRaises(ValueError):
+            self.shopping.update(other["id"], "TEJ", "piros")
+
+    def test_update_missing_item_returns_none(self) -> None:
+        self.assertIsNone(self.shopping.update("nincs-ilyen", "Tej", ""))
+
     def test_delete(self) -> None:
         item = self.shopping.add("Tej")
         self.assertTrue(self.shopping.delete(item["id"]))

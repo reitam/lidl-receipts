@@ -264,9 +264,23 @@ td.mono, .mono { font-family: "Cascadia Mono", Consolas, "Courier New", monospac
   color: var(--muted);
   font-size: .76rem;
 }
+.shopping-edit-form { padding: 0 0 10px; border-bottom: 1px dashed var(--border); }
+.shopping-edit-fields { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.shopping-edit-fields input[type=text] {
+  min-width: 0;
+  flex: 1 1 35%;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: .82rem;
+}
+.shopping-edit-fields .btn { flex: 0 0 auto; }
 @media (max-width: 640px) {
   .shopping-add { flex-wrap: wrap; }
   .shopping-add input[type=text] { flex-basis: 100%; }
+  .shopping-edit-fields input[type=text] { flex-basis: 100%; }
 }
 
 form.inline-form { display: inline; margin: 0; }

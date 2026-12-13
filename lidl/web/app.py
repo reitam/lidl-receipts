@@ -883,6 +883,24 @@ def create_app(
             return flash("/bevasarlolista", str(exc), "err")
         return flash("/bevasarlolista", "Tétel hozzáadva.")
 
+    @app.post("/bevasarlolista/{item_id}/edit")
+    def shopping_edit(
+        request: Request,
+        item_id: str,
+        name: str = Form(""),
+        note: str = Form(""),
+        csrf: str = Form(""),
+    ):
+        if not auth.csrf_ok(csrf):
+            return csrf_failed(request)
+        try:
+            item = shopping.update(item_id, name, note)
+        except ValueError as exc:
+            return flash("/bevasarlolista", str(exc), "err")
+        if item is None:
+            return flash("/bevasarlolista", "Nincs ilyen tétel.", "err")
+        return flash("/bevasarlolista", "Tétel módosítva.")
+
     @app.post("/bevasarlolista/{item_id}/toggle")
     def shopping_toggle(request: Request, item_id: str, csrf: str = Form("")):
         if not auth.csrf_ok(csrf):

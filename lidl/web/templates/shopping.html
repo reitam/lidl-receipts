@@ -27,6 +27,9 @@
         <div class="shopping-name">{{ item.name }}</div>
         {% if item.note %}<div class="shopping-note">{{ item.note }}</div>{% endif %}
       </div>
+      <button class="btn small icon-btn" type="button" data-edit="edit-{{ item.id }}" title="Szerkesztés" aria-label="Szerkesztés">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      </button>
       <form method="post" action="/bevasarlolista/{{ item.id }}/delete" class="inline-form">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="btn small danger icon-btn" type="submit" title="Törlés" aria-label="Törlés">
@@ -34,6 +37,15 @@
         </button>
       </form>
     </div>
+    <form class="shopping-edit-form" id="edit-{{ item.id }}" method="post" action="/bevasarlolista/{{ item.id }}/edit" hidden>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="shopping-edit-fields">
+        <input type="text" name="name" value="{{ item.name }}" maxlength="120" required aria-label="Termék neve">
+        <input type="text" name="note" value="{{ item.note }}" maxlength="200" placeholder="Megjegyzés" aria-label="Megjegyzés">
+        <button class="btn small primary" type="submit">Mentés</button>
+        <button class="btn small" type="button" data-cancel>Mégse</button>
+      </div>
+    </form>
     {% else %}
     <p class="empty" style="padding:14px 0;">Még nincs aktív tétel.</p>
     {% endfor %}
@@ -54,6 +66,9 @@
         <div class="shopping-name">{{ item.name }}</div>
         {% if item.note %}<div class="shopping-note">{{ item.note }}</div>{% endif %}
       </div>
+      <button class="btn small icon-btn" type="button" data-edit="edit-{{ item.id }}" title="Szerkesztés" aria-label="Szerkesztés">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      </button>
       <form method="post" action="/bevasarlolista/{{ item.id }}/delete" class="inline-form">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         <button class="btn small danger icon-btn" type="submit" title="Törlés" aria-label="Törlés">
@@ -61,6 +76,15 @@
         </button>
       </form>
     </div>
+    <form class="shopping-edit-form" id="edit-{{ item.id }}" method="post" action="/bevasarlolista/{{ item.id }}/edit" hidden>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="shopping-edit-fields">
+        <input type="text" name="name" value="{{ item.name }}" maxlength="120" required aria-label="Termék neve">
+        <input type="text" name="note" value="{{ item.note }}" maxlength="200" placeholder="Megjegyzés" aria-label="Megjegyzés">
+        <button class="btn small primary" type="submit">Mentés</button>
+        <button class="btn small" type="button" data-cancel>Mégse</button>
+      </div>
+    </form>
     {% endfor %}
   </div>
   {% endif %}
@@ -78,6 +102,31 @@
 
 <p class="hint" style="margin-top:12px; text-align:center;">
   A lista a <code>data/shopping_list.json</code> fájlban tárolódik, és a
-  Backrest mentésbe is bekerül.
+  Backrest mentésbe is bekerül. A ceruza ikonnal a tétel neve és megjegyzése
+  utólag is szerkeszthető.
 </p>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  document.querySelectorAll("[data-edit]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      const form = document.getElementById(button.dataset.edit);
+      if (!form) return;
+      form.hidden = !form.hidden;
+      if (!form.hidden) {
+        const note = form.querySelector('input[name="note"]');
+        if (note) note.focus();
+      }
+    });
+  });
+  document.querySelectorAll("[data-cancel]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      const form = button.closest("form");
+      if (form) form.hidden = true;
+    });
+  });
+})();
+</script>
 {% endblock %}

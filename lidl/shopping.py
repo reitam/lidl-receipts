@@ -123,6 +123,35 @@ class ShoppingList:
             self._save()
             return dict(item)
 
+    def update(self, item_id: str, name: str, note: str = "") -> dict | None:
+        name = str(name or "").strip()[:120]
+        if not name:
+            raise ValueError("A termék neve kötelező.")
+        note = str(note or "").strip()[:200]
+        with self._lock:
+            self._ensure()
+            target = next(
+                (
+                    item
+                    for item in self._items or []
+                    if item["id"] == str(item_id)
+                ),
+                None,
+            )
+            if target is None:
+                return None
+            if not target["done"] and any(
+                other["id"] != target["id"]
+                and not other["done"]
+                and other["name"].casefold() == name.casefold()
+                for other in self._items or []
+            ):
+                raise ValueError("Ez a tétel már szerepel a listán.")
+            target["name"] = name
+            target["note"] = note
+            self._save()
+            return dict(target)
+
     def toggle(self, item_id: str) -> bool | None:
         with self._lock:
             self._ensure()
