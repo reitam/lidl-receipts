@@ -178,6 +178,24 @@ class WebTestCase(unittest.TestCase):
         self.assertEqual([item["id"] for item in self.store.search("siófok")], ["T2"])
         self.assertEqual([item["id"] for item in self.store.search("", 2025)], ["T3"])
 
+        self.store.catalog()
+        self.store.update_catalog_entry(
+            "0446001",
+            name="Alátámasztó bak (Parkside)",
+            food="Non Food",
+            technical=True,
+            warranty_years=3,
+            category="Szerszám",
+            status="approved",
+        )
+        self.assertEqual(
+            [item["id"] for item in self.store.search("alátámasztó bak")], ["T1"]
+        )
+        self.assertEqual(
+            [row["art_id"] for row in self.store.search_items("alátámasztó bak")],
+            ["0446001"],
+        )
+
     def test_item_search_and_summary(self) -> None:
         rows = self.store.search_items("sarokc")
         self.assertEqual(len(rows), 1)
@@ -346,7 +364,7 @@ class WebTestCase(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, path)
         health = client.get("/health").json()
         self.assertEqual(health["receipts"], 3)
-        self.assertEqual(health["version"], "2.6.0")
+        self.assertEqual(health["version"], "2.6.1")
         self.assertIn("JPG letöltése", client.get("/receipts/T1").text)
         preview = client.get("/receipts/T1/preview")
         self.assertIn("BIZONYLAT MÁSOLAT", preview.text)

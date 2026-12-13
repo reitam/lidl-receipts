@@ -42,6 +42,15 @@ class ClassifyItemTests(unittest.TestCase):
                 self.assertEqual(result[1], "Biztos")
                 self.assertEqual(result[2], "Háztartási gép")
 
+    def test_trestle_is_recognized(self) -> None:
+        for name in ("ALÁTÁMASZT", "ALÁTÁMASZT' '0483136"):
+            with self.subTest(name=name):
+                result = classify_item(name)
+                self.assertIsNotNone(result)
+                self.assertEqual(result[0], "Alátámasztó bak (Parkside)")
+                self.assertEqual(result[1], "Biztos")
+                self.assertEqual(result[2], "Szerszám")
+
     def test_keszlet_abbreviations_are_not_knives(self) -> None:
         cases = {
             "FAFÚRÓ KÉS": "Fafúrókészlet",

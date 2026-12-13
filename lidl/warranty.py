@@ -77,6 +77,7 @@ _SPECIFIC_RULES = [
     _r(r"muanyag cs|csovago", "Csővágó", "Biztos", "Szerszám"),
     _r(r"vagokeszlet", "Vágókészlet", "Biztos", "Szerszám"),
     _r(r"szerszamos", "Szerszámos készlet", "Biztos", "Szerszám"),
+    _r(r"alatamaszt", "Alátámasztó bak (Parkside)", "Biztos", "Szerszám"),
     _r(r"barkacsdob", "Barkácsdoboz", "Biztos", "Szerszám"),
     _r(r"bitkeszlet|bit- es cs", "Bitkészlet", "Biztos", "Szerszám"),
     _r(r"melydugoku", "Mélydugókulcs-készlet", "Biztos", "Szerszám"),

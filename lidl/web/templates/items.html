@@ -122,7 +122,12 @@
         <tr>
           <td style="white-space:nowrap;">{{ row.date|dt("%Y-%m-%d") }}</td>
           <td>{{ row.store }}</td>
-          <td>{{ row.name }}</td>
+          <td>
+            {{ row.name }}
+            {% if row.catalog_name and row.catalog_name != row.name %}
+            <div class="hint" style="font-size:.76rem;">{{ row.catalog_name }}</div>
+            {% endif %}
+          </td>
           <td class="mono">{{ row.art_id }}</td>
           <td class="num">{{ '%g'|format(row.quantity) }}</td>
           <td class="num">{{ row.unit_price|ft }}</td>

@@ -207,6 +207,7 @@ class ReceiptStore:
     ) -> list[dict]:
         needle = fold(query)
         result: list[dict] = []
+        catalog = self.catalog()
         for receipt in self.receipts:
             moment = receipt_datetime(receipt)
             if year and (moment is None or moment.year != year):
@@ -221,8 +222,15 @@ class ReceiptStore:
                     f"{receipt_total(receipt):.0f}",
                 ]
                 for item in self.items(receipt):
+                    article_id = str(item.get("art_id") or "")
                     haystack.append(str(item.get("name") or ""))
-                    haystack.append(str(item.get("art_id") or ""))
+                    haystack.append(article_id)
+                    entry = catalog.get("articles", {}).get(article_id)
+                    if isinstance(entry, dict) and entry.get("status") in (
+                        "approved",
+                        "pending",
+                    ):
+                        haystack.append(str(entry.get("name") or ""))
                 if not any(needle in fold(value) for value in haystack):
                     continue
             result.append(receipt)
@@ -248,12 +256,20 @@ class ReceiptStore:
                     article_id = str(item.get("art_id") or "")
                     amount = float(item.get("line_total") or 0)
                     category = classify_food(name, article_id, catalog)
+                    entry = catalog.get("articles", {}).get(article_id)
+                    catalog_name = ""
+                    if isinstance(entry, dict) and entry.get("status") in (
+                        "approved",
+                        "pending",
+                    ):
+                        catalog_name = str(entry.get("name") or "")
                     rows.append(
                         {
                             "receipt_id": receipt_id,
                             "date": moment,
                             "store": store,
                             "name": name,
+                            "catalog_name": catalog_name,
                             "art_id": article_id,
                             "quantity": float(item.get("quantity") or 0),
                             "unit_price": float(item.get("unit_price") or 0),
@@ -280,7 +296,7 @@ class ReceiptStore:
             return self.item_rows()
         result: list[dict] = []
         for row in self.item_rows():
-            haystack = (row["name"], row["art_id"])
+            haystack = (row["name"], row["art_id"], row.get("catalog_name", ""))
             if any(needle in fold(value) for value in haystack):
                 result.append(row)
         return result
