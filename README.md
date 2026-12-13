@@ -44,6 +44,9 @@ vagy személyes adat).
   jóváhagyásra várnak; a meglévő archívum cikkszámai bootstrapból
   jóváhagyottak. A Food/Non Food kimutatások és a garanciatábla is ezt
   használja.
+- **Bevásárlólista** – kompakt, blokk-szerű kézi lista (név + opcionális
+  megjegyzés), megvéve/törlés, megvásárolt tételek visszaállítással és
+  törléssel; JSON-ban tárolva.
 - **Webes felület** – áttekintés, kereshető nyugtalista (a tételek között is),
   nyugta-előnézet, PDF/JPG/JSON letöltés, **tételkereső Food / Non Food
   bontással és éves/havi összesítővel**, riportok, futásnapló, beállítások.

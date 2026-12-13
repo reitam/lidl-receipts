@@ -275,6 +275,8 @@ A felület:
   szabályrendszer kereshető, olvasható listája.
 - **Cikkszámok** – cikkszám-katalógus: új cikkszámok jóváhagyása,
   Food/Non Food, műszaki/garanciás jelölés, kategória és garanciaév.
+- **Bevásárlólista** – kompakt, blokk-szerű kézi lista (név + opcionális
+  megjegyzés), megvéve/törlés, megvásárolt tételek kezelése.
 - **Futások** – az utolsó 50 feladat naplóval.
 - **Lidl fiók** – bejelentkezés a callback URL beillesztésével.
 - **Beállítások** – napi ütemezés, ntfy értesítés, egyedi cikkszám-kategóriák.
@@ -296,6 +298,19 @@ kategóriáját és garanciaéveit.
   Cikkszám-kategóriák** alatt lehet felvenni.
 - A Food / Non Food kimutatások és a garanciatábla is a katalógust
   használja. A fájl: `data/article_catalog.json`.
+
+### Bevásárlólista
+
+A **Lista** oldal (`/bevasarlolista`) egy kompakt, papírblokk-szerű
+bevásárlólista.
+
+- Új tétel: **név + opcionális megjegyzés** (mennyiség és dátum nélkül).
+- A sor eleji zöld pipa **megvételre** viszi a tételt; a piros kuka törli.
+- A megvásárolt szekcióban a tétel visszaállítható az aktív listára, vagy
+  törölhető; a „Megvásároltak törlése” gomb az összeset törli.
+- A navban a **Lista** badge az aktív tételek számát mutatja.
+- A lista a `data/shopping_list.json` fájlban tárolódik, és a Backrest
+  mentésbe is bekerül.
 
 A szerver csak localhoston figyel; a terminálban `Ctrl+C`-vel állítható le.
 Haladóknak: `.\lidl.cmd dashboard` (helyi) vagy `.\lidl.cmd serve` (hálózat).
