@@ -364,7 +364,7 @@ class WebTestCase(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, path)
         health = client.get("/health").json()
         self.assertEqual(health["receipts"], 3)
-        self.assertEqual(health["version"], "2.6.4")
+        self.assertEqual(health["version"], "2.6.5")
         self.assertIn("Termékek", client.get("/items").text)
         self.assertIn("<title>Lidl nyugták</title>", client.get("/items").text)
         self.assertIn("<title>Lidl nyugták</title>", client.get("/reports").text)

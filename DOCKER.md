@@ -28,7 +28,7 @@ Az első build 5–10 perc (Chromium + függőségek). Az image letöltési mér
 
 ```bash
 curl http://127.0.0.1:8765/health
-# {"status":"ok","version":"2.6.4","token":false,"receipts":0,"pdfs":0,...}
+# {"status":"ok","version":"2.6.5","token":false,"receipts":0,"pdfs":0,...}
 ```
 
 Ezután: http://127.0.0.1:8765/
@@ -160,6 +160,14 @@ hiányzókat.
 - A `data/token_HU.json` olyan, mint egy jelszó: ne kerüljön gitbe, és a
   volume maradjon a konténer felhasználójáé.
 - Az image nem tartalmaz titkot; minden érzékeny adat a volume-on van.
+
+## Reverse proxy (HTTPS)
+
+- A `compose.yaml` alapból `FORWARDED_ALLOW_IPS=*`-ot ad, így reverse proxy
+  (Nginx Proxy Manager) mögött az `X-Forwarded-Proto` fejlécet elfogadja az
+  uvicorn, és a `url_for()` hivatkozások `https://`-t kapnak (enélkül a CSS és a
+  letöltések `http://`-ről jönnének → vegyes tartalom / böngésző-letöltés tiltás).
+- A portot csak a proxy érje (a proxy→konténer forgalom `http`), kívülről HTTPS.
 
 ## Architektúra
 

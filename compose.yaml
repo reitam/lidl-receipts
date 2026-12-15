@@ -1,7 +1,7 @@
 services:
   lidl:
     build: .
-    image: lidl-receipts:2.6.4
+    image: lidl-receipts:2.6.5
     container_name: lidl
     restart: unless-stopped
     init: true
@@ -14,6 +14,9 @@ services:
       LIDL_UI_PASSWORD: ${LIDL_UI_PASSWORD:-}
       LIDL_APP_VERSION: ${LIDL_APP_VERSION:-}
       LIDL_LIVE_LOGIN: ${LIDL_LIVE_LOGIN:-0}
+      # Reverse proxy (NPM) mögött: az X-Forwarded-Proto/Host fejlécek elfogadása
+      # kell, különben a url_for() http:// linkeket generál (vegyes tartalom).
+      FORWARDED_ALLOW_IPS: "*"
     volumes:
       - ${LIDL_DATA_PATH:-./data}:/data
       - ${LIDL_OUTPUT_PATH:-./nyugtak}:/nyugtak
