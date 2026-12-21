@@ -164,12 +164,16 @@ def sync_catalog(
     *,
     bootstrap_approved: bool = False,
     today: date | None = None,
+    items_getter=None,
+    new_article_ids: set[str] | None = None,
 ) -> bool:
     """A nyugtákból hiányzó cikkszámok felvétele.
 
     ``bootstrap_approved=True`` esetén a meglévő archívum cikkszámait
     kiinduló, jóváhagyott állapotban vesszük fel. Új cikkszámok mindig
-    ``pending`` állapotba kerülnek.
+    ``pending`` állapotba kerülnek. Az ``items_getter`` opcionálisan cache-elt
+    tétellistát adhat nyugtánként; a ``new_article_ids`` gyűjtőbe kerülnek az
+    újonnan felvett cikkszámok.
     """
     articles = catalog.setdefault("articles", {})
     changed = False
@@ -177,7 +181,8 @@ def sync_catalog(
     for receipt in receipts:
         moment = receipt_datetime(receipt)
         seen = moment.strftime("%Y-%m-%d") if moment else ""
-        for item in parse_items(receipt):
+        items = items_getter(receipt) if items_getter else parse_items(receipt)
+        for item in items:
             article_id = str(item.get("art_id") or "").strip()
             raw_name = str(item.get("name") or "").strip()
             if not article_id or not raw_name:
@@ -193,6 +198,8 @@ def sync_catalog(
                     entry["source"] = "bootstrap"
                     entry["approved_at"] = today.isoformat()
                 articles[article_id] = entry
+                if new_article_ids is not None:
+                    new_article_ids.add(article_id)
                 changed = True
                 continue
 

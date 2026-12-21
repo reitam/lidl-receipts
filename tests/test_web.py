@@ -102,6 +102,16 @@ class WebTestCase(unittest.TestCase):
         self._tmp.cleanup()
 
     # -- adatréteg -----------------------------------------------------
+    def test_stats_pdf_count_updates_when_new_pdf_arrives(self) -> None:
+        self.assertEqual(self.store.stats(food_split=False)["pdfs"], 1)
+        time.sleep(0.01)
+        new_pdf = self.output_dir / "2024" / "new.pdf"
+        new_pdf.write_bytes(b"%PDF-1.4")
+        self.assertEqual(self.store.stats(food_split=False)["pdfs"], 2)
+        time.sleep(0.01)
+        new_pdf.unlink()
+        self.assertEqual(self.store.stats(food_split=False)["pdfs"], 1)
+
     def test_store_stats_and_years(self) -> None:
         stats = self.store.stats()
         self.assertEqual(stats["receipts"], 3)
@@ -364,7 +374,7 @@ class WebTestCase(unittest.TestCase):
                 self.assertEqual(response.status_code, 200, path)
         health = client.get("/health").json()
         self.assertEqual(health["receipts"], 3)
-        self.assertEqual(health["version"], "2.6.5")
+        self.assertEqual(health["version"], "2.6.6")
         self.assertIn("Termékek", client.get("/items").text)
         self.assertIn("<title>Lidl nyugták</title>", client.get("/items").text)
         self.assertIn("<title>Lidl nyugták</title>", client.get("/reports").text)

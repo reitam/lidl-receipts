@@ -333,6 +333,7 @@ def build_warranty_rows(
     output_root: Path,
     overrides: dict[str, str] | None = None,
     catalog: dict | None = None,
+    items_getter=None,
 ) -> list[dict]:
     overrides = overrides or {}
     articles = (catalog or {}).get("articles", {})
@@ -346,7 +347,8 @@ def build_warranty_rows(
         pdf_path = pdf_path_for(receipt, Path(output_root))
         store = store_name(receipt)
         receipt_id = str(receipt.get("id") or "")
-        for item in parse_items(receipt):
+        items = items_getter(receipt) if items_getter else parse_items(receipt)
+        for item in items:
             article_id = str(item.get("art_id") or "")
             raw_name = str(item.get("name") or "")
             entry = articles.get(article_id) if article_id else None

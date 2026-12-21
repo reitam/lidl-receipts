@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 import unicodedata
 from datetime import datetime
@@ -74,15 +75,23 @@ class ReceiptStore:
         self.country = country.upper()
         self.language = language.lower()
         self._lock = threading.RLock()
-        self._signature: tuple[int, float] | None = None
+        self._signature: tuple[int, int] | None = None
+        self._file_state: dict[str, tuple[int, int]] = {}
+        self._receipt_by_file: dict[str, dict] = {}
+        self._newest_mtime: float = 0.0
         self._receipts: list[dict] = []
         self._by_id: dict[str, dict] = {}
         self._items: dict[str, list[dict]] = {}
+        self._meta: dict[str, tuple[datetime | None, str, float]] = {}
+        self._rows_by_receipt: dict[str, list[dict]] = {}
         self._item_index: list[dict] | None = None
+        self._receipt_haystacks: dict[str, tuple[str, ...]] = {}
+        self._pdf_cache: dict[str, tuple[int, int]] = {}
         self._warranty_signature = None
         self._warranty_rows: list[dict] = []
         self._catalog: dict | None = None
-        self._catalog_signature = None
+        self._catalog_disk_mtime: float | None = None
+        self._catalog_receipt_signature: tuple[int, int] | None = None
 
     # -- betöltés ------------------------------------------------------
     @property
@@ -96,22 +105,57 @@ class ReceiptStore:
     def catalog_path(self) -> Path:
         return self.data_dir / CATALOG_FILENAME
 
+    def _invalidate_derived(self) -> None:
+        """A katalógustól függő, gyorsítótárazott sorok/indexek törlése."""
+        with self._lock:
+            self._item_index = None
+            self._rows_by_receipt.clear()
+            self._receipt_haystacks.clear()
+
     def catalog(self) -> dict:
         """A cikkszám-katalógus betöltése és szinkronizálása a nyugtákkal."""
         self.refresh()
         with self._lock:
-            if self._catalog is not None and self._catalog_signature == self._signature:
+            disk_mtime = self._catalog_mtime()
+            loaded = False
+            first_time = False
+            if self._catalog is None or disk_mtime != self._catalog_disk_mtime:
+                first_time = not self.catalog_path.is_file()
+                self._catalog = load_catalog(self.catalog_path)
+                self._catalog_disk_mtime = disk_mtime
+                self._catalog_receipt_signature = None
+                self._invalidate_derived()
+                loaded = True
+            if self._catalog_receipt_signature == self._signature and not loaded:
                 return self._catalog
-            first_time = not self.catalog_path.is_file()
-            catalog = load_catalog(self.catalog_path)
+            new_article_ids: set[str] = set()
             changed = sync_catalog(
-                catalog, self._receipts, bootstrap_approved=first_time
+                self._catalog,
+                self._receipts,
+                bootstrap_approved=first_time,
+                items_getter=self.items,
+                new_article_ids=new_article_ids,
             )
             if changed or first_time:
-                save_catalog(self.catalog_path, catalog)
-            self._catalog = catalog
-            self._catalog_signature = self._signature
-            return catalog
+                save_catalog(self.catalog_path, self._catalog)
+                self._catalog_disk_mtime = self._catalog_mtime()
+            if changed:
+                if new_article_ids:
+                    affected = {
+                        receipt_id
+                        for receipt_id, items in self._items.items()
+                        if any(
+                            str(item.get("art_id") or "") in new_article_ids
+                            for item in items
+                        )
+                    }
+                    for receipt_id in affected:
+                        self._rows_by_receipt.pop(receipt_id, None)
+                    if affected:
+                        self._item_index = None
+                self._receipt_haystacks.clear()
+            self._catalog_receipt_signature = self._signature
+            return self._catalog
 
     def catalog_pending_count(self) -> int:
         return int(catalog_counts(self.catalog()).get("pending", 0))
@@ -128,15 +172,18 @@ class ReceiptStore:
                 entry["approved_at"] = datetime.now().date().isoformat()
             save_catalog(self.catalog_path, catalog)
             self._catalog = catalog
-            self._item_index = None
+            self._catalog_disk_mtime = self._catalog_mtime()
+            self._catalog_receipt_signature = self._signature
+            self._invalidate_derived()
             self.invalidate_warranty()
             return entry
 
     def invalidate_catalog(self) -> None:
         with self._lock:
             self._catalog = None
-            self._catalog_signature = None
-            self._item_index = None
+            self._catalog_disk_mtime = None
+            self._catalog_receipt_signature = None
+            self._invalidate_derived()
             self.invalidate_warranty()
 
     def points_snapshot(self) -> dict:
@@ -145,29 +192,95 @@ class ReceiptStore:
 
         return load_snapshot(self.data_dir / SNAPSHOT_FILENAME)
 
-    def _signature_now(self) -> tuple[int, float]:
-        files = list(self.receipts_dir.glob("*.json"))
-        newest = max((path.stat().st_mtime for path in files), default=0.0)
-        return len(files), newest
+    def _signature_now(self) -> tuple[int, int]:
+        # A nyugta-JSON-ek only név szerint jönnek-létre/módosulnak (atomikus
+        # írás), ezért a könyvtár mtime/ctime-jából olcsón látszik a változás;
+        # nem kell minden fájlt külön statolni minden ellenőrzésnél.
+        try:
+            st = self.receipts_dir.stat()
+        except OSError:
+            return (0, 0)
+        return (st.st_mtime_ns, st.st_ctime_ns)
 
     def refresh(self, force: bool = False) -> None:
         with self._lock:
             signature = self._signature_now()
             if not force and signature == self._signature:
                 return
-            receipts: list[dict] = []
-            for path in sorted(self.receipts_dir.glob("*.json")):
+            entries: dict[str, tuple[Path, int, int]] = {}
+            newest = 0.0
+            try:
+                with os.scandir(self.receipts_dir) as scan:
+                    for entry in scan:
+                        if not entry.name.endswith(".json"):
+                            continue
+                        try:
+                            if not entry.is_file():
+                                continue
+                            st = entry.stat()
+                        except OSError:
+                            continue
+                        entries[entry.name] = (
+                            Path(entry.path),
+                            st.st_mtime_ns,
+                            st.st_size,
+                        )
+                        if st.st_mtime > newest:
+                            newest = st.st_mtime
+            except OSError:
+                pass
+
+            old_by_file = self._receipt_by_file
+            new_by_file: dict[str, dict] = {}
+            new_state: dict[str, tuple[int, int]] = {}
+            stale_ids: set[str] = set()
+            for name, (path, mtime_ns, size) in entries.items():
+                previous = old_by_file.get(name)
+                if (
+                    not force
+                    and previous is not None
+                    and self._file_state.get(name) == (mtime_ns, size)
+                ):
+                    new_by_file[name] = previous
+                    new_state[name] = (mtime_ns, size)
+                    continue
+                if previous is not None:
+                    stale_ids.add(str(previous.get("id") or ""))
                 try:
-                    receipts.append(json.loads(path.read_text(encoding="utf-8")))
+                    payload = json.loads(path.read_text(encoding="utf-8"))
                 except (OSError, ValueError):
                     continue
+                new_by_file[name] = payload
+                new_state[name] = (mtime_ns, size)
+
+            for name, previous in old_by_file.items():
+                if name not in new_by_file:
+                    stale_ids.add(str(previous.get("id") or ""))
+
+            receipts = list(new_by_file.values())
             receipts.sort(
                 key=lambda item: receipt_datetime(item) or datetime.min, reverse=True
             )
             enrich_receipts(receipts)
+            new_by_id = {str(item.get("id") or ""): item for item in receipts}
+            stale_ids |= set(self._by_id) - set(new_by_id)
+            # Ha egy régi nyugta boltneve utólag kiegészült (enrich), a hozzá
+            # tartozó sor-cache is frissüljön.
+            for receipt_id, meta in self._meta.items():
+                receipt = new_by_id.get(receipt_id)
+                if receipt is not None and store_name(receipt) != meta[1]:
+                    stale_ids.add(receipt_id)
+            for receipt_id in stale_ids:
+                self._items.pop(receipt_id, None)
+                self._rows_by_receipt.pop(receipt_id, None)
+
+            self._receipt_by_file = new_by_file
+            self._file_state = new_state
+            self._newest_mtime = newest
             self._receipts = receipts
-            self._by_id = {str(item.get("id") or ""): item for item in receipts}
-            self._items.clear()
+            self._by_id = new_by_id
+            self._meta.clear()
+            self._receipt_haystacks.clear()
             self._item_index = None
             self._warranty_signature = None
             self._signature = signature
@@ -192,11 +305,69 @@ class ReceiptStore:
             return items
 
     # -- szűrés --------------------------------------------------------
+    def _meta_for(self, receipt: dict) -> tuple[datetime | None, str, float]:
+        """Egy nyugta dátumának, boltjának és végösszegének cache-elt értéke."""
+        key = str(receipt.get("id") or "")
+        meta = self._meta.get(key) if key else None
+        if meta is None:
+            meta = (
+                receipt_datetime(receipt),
+                store_name(receipt),
+                receipt_total(receipt),
+            )
+            if key:
+                self._meta[key] = meta
+        return meta
+
+    def _haystack_for(
+        self,
+        receipt: dict,
+        moment: datetime | None,
+        receipt_store: str,
+        total: float,
+        catalog: dict,
+    ) -> tuple[str, ...]:
+        key = str(receipt.get("id") or "")
+        cached = self._receipt_haystacks.get(key) if key else None
+        if cached is not None:
+            return cached
+        values: list[str] = [
+            receipt_store,
+            key,
+            moment.strftime("%Y-%m-%d") if moment else "",
+            f"{total:.0f}",
+        ]
+        for item in self.items(receipt):
+            article_id = str(item.get("art_id") or "")
+            values.append(str(item.get("name") or ""))
+            values.append(article_id)
+            entry = catalog.get("articles", {}).get(article_id)
+            if isinstance(entry, dict) and entry.get("status") in (
+                "approved",
+                "pending",
+            ):
+                values.append(str(entry.get("name") or ""))
+        haystack = tuple(fold(value) for value in values)
+        if key:
+            self._receipt_haystacks[key] = haystack
+        return haystack
+
     def years(self) -> list[int]:
-        return sorted({receipt_datetime(item).year for item in self.receipts if receipt_datetime(item)}, reverse=True)
+        years = {
+            meta[0].year
+            for meta in (self._meta_for(item) for item in self.receipts)
+            if meta[0]
+        }
+        return sorted(years, reverse=True)
 
     def stores(self) -> list[str]:
-        return sorted({store_name(item) for item in self.receipts if store_name(item)})
+        return sorted(
+            {
+                meta[1]
+                for meta in (self._meta_for(item) for item in self.receipts)
+                if meta[1]
+            }
+        )
 
     def search(
         self,
@@ -207,31 +378,18 @@ class ReceiptStore:
     ) -> list[dict]:
         needle = fold(query)
         result: list[dict] = []
-        catalog = self.catalog()
+        catalog = self.catalog() if needle else None
         for receipt in self.receipts:
-            moment = receipt_datetime(receipt)
+            moment, receipt_store, total = self._meta_for(receipt)
             if year and (moment is None or moment.year != year):
                 continue
-            if store and store_name(receipt) != store:
+            if store and receipt_store != store:
                 continue
             if needle:
-                haystack = [
-                    store_name(receipt),
-                    str(receipt.get("id") or ""),
-                    moment.strftime("%Y-%m-%d") if moment else "",
-                    f"{receipt_total(receipt):.0f}",
-                ]
-                for item in self.items(receipt):
-                    article_id = str(item.get("art_id") or "")
-                    haystack.append(str(item.get("name") or ""))
-                    haystack.append(article_id)
-                    entry = catalog.get("articles", {}).get(article_id)
-                    if isinstance(entry, dict) and entry.get("status") in (
-                        "approved",
-                        "pending",
-                    ):
-                        haystack.append(str(entry.get("name") or ""))
-                if not any(needle in fold(value) for value in haystack):
+                haystack = self._haystack_for(
+                    receipt, moment, receipt_store, total, catalog
+                )
+                if not any(needle in value for value in haystack):
                     continue
             result.append(receipt)
             if limit and len(result) >= limit:
@@ -239,6 +397,49 @@ class ReceiptStore:
         return result
 
     # -- tételek -------------------------------------------------------
+    def _rows_for_receipt(self, receipt: dict, catalog: dict) -> list[dict]:
+        moment, store, _total = self._meta_for(receipt)
+        receipt_id = str(receipt.get("id") or "")
+        articles = catalog.get("articles", {})
+        rows: list[dict] = []
+        for item in self.items(receipt):
+            name = str(item.get("name") or "")
+            article_id = str(item.get("art_id") or "")
+            amount = float(item.get("line_total") or 0)
+            category = classify_food(name, article_id, catalog)
+            entry = articles.get(article_id)
+            catalog_name = ""
+            if isinstance(entry, dict) and entry.get("status") in (
+                "approved",
+                "pending",
+            ):
+                catalog_name = str(entry.get("name") or "")
+            rows.append(
+                {
+                    "receipt_id": receipt_id,
+                    "date": moment,
+                    "store": store,
+                    "name": name,
+                    "catalog_name": catalog_name,
+                    "art_id": article_id,
+                    "quantity": float(item.get("quantity") or 0),
+                    "unit_price": float(item.get("unit_price") or 0),
+                    "line_total": amount,
+                    "category": category,
+                    "food_amount": amount if category == FOOD else 0.0,
+                    "non_food_amount": (
+                        amount if category == NON_FOOD else 0.0
+                    ),
+                    "tax": str(item.get("tax") or ""),
+                    "_search": (
+                        fold(name),
+                        fold(article_id),
+                        fold(catalog_name),
+                    ),
+                }
+            )
+        return rows
+
     def item_rows(self) -> list[dict]:
         """Az összes nyugtatétel egy lapos, kereshető listában."""
         self.refresh()
@@ -247,41 +448,22 @@ class ReceiptStore:
             if self._item_index is not None:
                 return self._item_index
             rows: list[dict] = []
+            valid_ids: set[str] = set()
             for receipt in self._receipts:
-                moment = receipt_datetime(receipt)
-                store = store_name(receipt)
                 receipt_id = str(receipt.get("id") or "")
-                for item in self.items(receipt):
-                    name = str(item.get("name") or "")
-                    article_id = str(item.get("art_id") or "")
-                    amount = float(item.get("line_total") or 0)
-                    category = classify_food(name, article_id, catalog)
-                    entry = catalog.get("articles", {}).get(article_id)
-                    catalog_name = ""
-                    if isinstance(entry, dict) and entry.get("status") in (
-                        "approved",
-                        "pending",
-                    ):
-                        catalog_name = str(entry.get("name") or "")
-                    rows.append(
-                        {
-                            "receipt_id": receipt_id,
-                            "date": moment,
-                            "store": store,
-                            "name": name,
-                            "catalog_name": catalog_name,
-                            "art_id": article_id,
-                            "quantity": float(item.get("quantity") or 0),
-                            "unit_price": float(item.get("unit_price") or 0),
-                            "line_total": amount,
-                            "category": category,
-                            "food_amount": amount if category == FOOD else 0.0,
-                            "non_food_amount": (
-                                amount if category == NON_FOOD else 0.0
-                            ),
-                            "tax": str(item.get("tax") or ""),
-                        }
-                    )
+                if receipt_id:
+                    valid_ids.add(receipt_id)
+                cached = (
+                    self._rows_by_receipt.get(receipt_id) if receipt_id else None
+                )
+                if cached is None:
+                    cached = self._rows_for_receipt(receipt, catalog)
+                    if receipt_id:
+                        self._rows_by_receipt[receipt_id] = cached
+                rows.extend(cached)
+            for stale in list(self._rows_by_receipt):
+                if stale not in valid_ids:
+                    self._rows_by_receipt.pop(stale, None)
             rows.sort(
                 key=lambda row: (row["date"] or datetime.min, row["name"]),
                 reverse=True,
@@ -292,14 +474,14 @@ class ReceiptStore:
     def search_items(self, query: str = "") -> list[dict]:
         """Részleges, ékezetfüggetlen keresés a tételek között."""
         needle = fold(query)
+        rows = self.item_rows()
         if not needle:
-            return self.item_rows()
-        result: list[dict] = []
-        for row in self.item_rows():
-            haystack = (row["name"], row["art_id"], row.get("catalog_name", ""))
-            if any(needle in fold(value) for value in haystack):
-                result.append(row)
-        return result
+            return rows
+        return [
+            row
+            for row in rows
+            if any(needle in value for value in row["_search"])
+        ]
 
     @staticmethod
     def _period(moment: datetime | None, group: str) -> tuple[str, str]:
@@ -398,12 +580,12 @@ class ReceiptStore:
             )
 
         for receipt in self.receipts:
-            moment = receipt_datetime(receipt)
+            moment, _store, total = self._meta_for(receipt)
             if keyed and moment is None:
                 continue
             bucket = bucket_for(moment)
             bucket["receipts"] += 1
-            bucket["amount"] += receipt_total(receipt)
+            bucket["amount"] += total
 
         for row in self.item_rows():
             moment = row["date"]
@@ -453,9 +635,45 @@ class ReceiptStore:
         }
 
     # -- statisztika ---------------------------------------------------
+    def _pdf_count(self) -> int:
+        """PDF-ek száma évenkénti bontásban, könyvtár-mtime szerinti cache-sel."""
+        with self._lock:
+            if not self.output_dir.is_dir():
+                self._pdf_cache.clear()
+                return 0
+            total = 0
+            seen: set[str] = set()
+            try:
+                entries = list(os.scandir(self.output_dir))
+            except OSError:
+                return 0
+            for entry in entries:
+                try:
+                    if not entry.is_dir():
+                        continue
+                    mtime_ns = entry.stat().st_mtime_ns
+                    cached = self._pdf_cache.get(entry.name)
+                    if cached is not None and cached[0] == mtime_ns:
+                        count = cached[1]
+                    else:
+                        count = 0
+                        with os.scandir(entry.path) as files:
+                            for file_entry in files:
+                                if file_entry.name.endswith(".pdf") and file_entry.is_file():
+                                    count += 1
+                        self._pdf_cache[entry.name] = (mtime_ns, count)
+                    seen.add(entry.name)
+                    total += count
+                except OSError:
+                    continue
+            for stale in set(self._pdf_cache) - seen:
+                self._pdf_cache.pop(stale, None)
+            return total
+
     def stats(self, food_split: bool = True) -> dict:
         receipts = self.receipts
-        dated = [receipt_datetime(item) for item in receipts if receipt_datetime(item)]
+        metas = [self._meta_for(item) for item in receipts]
+        dated = [meta[0] for meta in metas if meta[0]]
         yearly: list[dict] = []
         if food_split:
             for bucket in self.period_report("year")["buckets"]:
@@ -473,8 +691,7 @@ class ReceiptStore:
         else:
             # A healthcheck ne építse fel a tételindexet.
             totals: dict[int, dict] = {}
-            for receipt in receipts:
-                moment = receipt_datetime(receipt)
+            for moment, _store, total in metas:
                 if not moment:
                     continue
                 bucket = totals.setdefault(
@@ -482,19 +699,17 @@ class ReceiptStore:
                     {"year": moment.year, "count": 0, "total": 0.0, "food": 0, "non_food": 0},
                 )
                 bucket["count"] += 1
-                bucket["total"] += receipt_total(receipt)
+                bucket["total"] += total
             yearly = sorted(totals.values(), key=lambda row: row["year"], reverse=True)
 
-        files = list(self.receipts_dir.glob("*.json"))
-        pdfs = list(self.output_dir.glob("*/*.pdf")) if self.output_dir.is_dir() else []
         return {
             "token": self.token_exists(),
             "receipts": len(receipts),
             "date_from": min(dated).strftime("%Y-%m-%d") if dated else "",
             "date_to": max(dated).strftime("%Y-%m-%d") if dated else "",
-            "total": round(sum(receipt_total(item) for item in receipts), 2),
-            "pdfs": len(pdfs),
-            "last_fetch": max((path.stat().st_mtime for path in files), default=0.0),
+            "total": round(sum(meta[2] for meta in metas), 2),
+            "pdfs": self._pdf_count(),
+            "last_fetch": self._newest_mtime,
             "yearly": yearly,
         }
 
@@ -547,6 +762,7 @@ class ReceiptStore:
                 self.output_dir,
                 overrides=overrides,
                 catalog=catalog,
+                items_getter=self.items,
             )
             self._warranty_rows = rows
             self._warranty_signature = signature
