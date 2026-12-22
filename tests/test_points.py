@@ -6,13 +6,14 @@ import json
 import sys
 import tempfile
 import unittest
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from lidl.api import ApiError, LidlClient  # noqa: E402
+from lidl.api import ApiError, LidlClient, refresh_pending_points  # noqa: E402
 from lidl.auth import TokenStore  # noqa: E402
 from lidl.points import (  # noqa: E402
     SNAPSHOT_FILENAME,
@@ -21,6 +22,7 @@ from lidl.points import (  # noqa: E402
     expiry_batches,
     latest_store_code,
     load_snapshot,
+    pending_credit_due,
     points_model,
     remaining_expiries,
     reward_rows,
@@ -260,6 +262,110 @@ class PointsApiTests(unittest.TestCase):
         session = FakeSession(post_payload={}, get_payload={"stores": [{"storeKey": "HU0101"}]})
         client = LidlClient(self.store, session=session)
         self.assertEqual(client.default_store_id(), "HU0101")
+
+
+class PendingRefreshClient:
+    def __init__(self, details: dict) -> None:
+        self.details = details
+        self.calls: list[str] = []
+
+    def ticket(self, ticket_id: str) -> dict:
+        self.calls.append(ticket_id)
+        value = self.details[ticket_id]
+        if isinstance(value, Exception):
+            raise value
+        return value
+
+
+class PendingCreditRefreshTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory(prefix="lidl-pending-")
+        self.dir = Path(self._tmp.name)
+        self.now = datetime(2026, 12, 22, 10, 0, tzinfo=timezone.utc)
+
+    def tearDown(self) -> None:
+        self._tmp.cleanup()
+
+    def write_receipt(
+        self, rid: str, day: str, points: int, stamp: str, available: bool
+    ) -> dict:
+        data = {
+            "id": rid,
+            "date": day,
+            "store": {"id": "HU0189"},
+            "totalAmount": 1000.0,
+            "collectingModel": {
+                "points": points,
+                "pointsDate": stamp,
+                "arePointsAvailable": available,
+            },
+        }
+        (self.dir / f"{rid}.json").write_text(
+            json.dumps(data, ensure_ascii=False), encoding="utf-8"
+        )
+        return data
+
+    def load(self, rid: str) -> dict:
+        return json.loads((self.dir / f"{rid}.json").read_text(encoding="utf-8"))
+
+    def test_pending_credit_due(self) -> None:
+        due = {"points": 86, "pointsDate": "2026-11-10T00:00:00Z", "arePointsAvailable": False}
+        future = {"points": 86, "pointsDate": "2026-12-23T00:00:00Z", "arePointsAvailable": False}
+        available = {"points": 86, "pointsDate": "2028-11-08T00:00:00Z", "arePointsAvailable": True}
+        zero = {"points": 0, "pointsDate": "2026-11-10T00:00:00Z", "arePointsAvailable": False}
+        self.assertTrue(pending_credit_due(due, self.now))
+        self.assertFalse(pending_credit_due(future, self.now))
+        self.assertFalse(pending_credit_due(available, self.now))
+        self.assertFalse(pending_credit_due(zero, self.now))
+        self.assertFalse(pending_credit_due({}, self.now))
+
+    def test_refreshes_only_due_pending_receipts(self) -> None:
+        self.write_receipt("OLD", "2026-11-09T17:06:28", 86, "2026-11-10T00:00:00Z", False)
+        self.write_receipt("NEW", "2026-12-21T13:57:39", 382, "2026-12-23T00:00:00Z", False)
+        self.write_receipt("OK", "2026-11-13T17:52:48", 396, "2028-11-12T00:00:00Z", True)
+        updated = {
+            "id": "OLD",
+            "date": "2026-11-09T17:06:28",
+            "store": {"id": "HU0189"},
+            "totalAmount": 8599.0,
+            "collectingModel": {
+                "points": 86,
+                "pointsDate": "2028-11-08T00:00:00Z",
+                "arePointsAvailable": True,
+            },
+        }
+        client = PendingRefreshClient({"OLD": updated})
+        result = refresh_pending_points(client, self.dir, now=self.now, delay=0)
+        self.assertEqual(result["checked"], 1)
+        self.assertEqual(result["refreshed"], 1)
+        self.assertEqual(result["updated_ids"], ["OLD"])
+        self.assertEqual(result["errors"], [])
+        self.assertEqual(client.calls, ["OLD"])
+        self.assertTrue(self.load("OLD")["collectingModel"]["arePointsAvailable"])
+        self.assertEqual(self.load("OLD")["collectingModel"]["pointsDate"], "2028-11-08T00:00:00Z")
+        self.assertFalse(self.load("NEW")["collectingModel"]["arePointsAvailable"])
+
+    def test_api_still_pending_does_not_overwrite_file(self) -> None:
+        original = self.write_receipt(
+            "DUE", "2026-11-09T17:06:28", 86, "2026-11-10T00:00:00Z", False
+        )
+        still_pending = json.loads(json.dumps(original))
+        client = PendingRefreshClient({"DUE": still_pending})
+        result = refresh_pending_points(client, self.dir, now=self.now, delay=0)
+        self.assertEqual(result["checked"], 1)
+        self.assertEqual(result["refreshed"], 0)
+        self.assertEqual(self.load("DUE"), original)
+
+    def test_api_error_is_reported_and_file_kept(self) -> None:
+        original = self.write_receipt(
+            "DUE", "2026-11-09T17:06:28", 86, "2026-11-10T00:00:00Z", False
+        )
+        client = PendingRefreshClient({"DUE": ApiError("HTTP 404")})
+        result = refresh_pending_points(client, self.dir, now=self.now, delay=0)
+        self.assertEqual(result["refreshed"], 0)
+        self.assertEqual(len(result["errors"]), 1)
+        self.assertIn("DUE", result["errors"][0][0])
+        self.assertEqual(self.load("DUE"), original)
 
 
 if __name__ == "__main__":

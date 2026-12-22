@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 
 from . import config
-from .api import ApiError, LidlClient, fetch_all
+from .api import ApiError, LidlClient, fetch_all, refresh_pending_points
 from .auth import AuthError, TokenStore, login_capture, login_manual
 from .catalog import CATALOG_FILENAME, load_catalog, save_catalog, sync_catalog
 from .export import export_index
@@ -68,9 +68,11 @@ def refresh_points_snapshot(country: str, receipts: list[dict] | None = None) ->
         save_snapshot,
     )
 
-    if receipts is None:
+    client = LidlClient(token_store(country))
+    updated = refresh_pending_points(client, receipts_dir(country))
+    if receipts is None or updated.get("refreshed"):
         receipts = load_points_receipts(receipts_dir(country))
-    model = LidlClient(token_store(country)).points(latest_store_code(receipts))
+    model = client.points(latest_store_code(receipts))
     snapshot = build_snapshot(model, receipts)
     save_snapshot(DATA_DIR / SNAPSHOT_FILENAME, snapshot)
     return snapshot
@@ -308,6 +310,9 @@ def cmd_points(args: argparse.Namespace) -> int:
             snapshot = refresh_points_snapshot(args.country, receipts)
             balance = int(snapshot.get("balance") or 0)
             rewards = snapshot.get("rewards") or []
+            # A frissítés jóváírttá tehetett függő nyugtákat: újratöltjük.
+            receipts = load_receipts(args.country)
+            stats = earned_stats(receipts)
         except (AuthError, ApiError) as exc:
             api_error = str(exc)
 

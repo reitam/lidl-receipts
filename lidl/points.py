@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 import os
 from collections import defaultdict
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
@@ -32,6 +32,45 @@ def points_model(receipt: dict) -> dict:
     """A nyugta pont-modellje (üres dict, ha nincs)."""
     model = receipt.get("collectingModel")
     return model if isinstance(model, dict) else {}
+
+
+def _parse_points_stamp(value: object) -> datetime | None:
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def pending_credit_due(model: dict, now: datetime | None = None) -> bool:
+    """Igaz, ha a nyugta még függőként van jelölve, de a jóváírás napja már eljött.
+
+    A vásárlás napján letöltött nyugta JSON ``arePointsAvailable: false``
+    értéket és a másnapi jóváírás dátumát tartalmazza; ezt a Lidl később már
+    jóváírtként (a valódi lejárati dátummal) adja vissza, ezért az ilyen
+    nyugtákat újra le kell kérni.
+    """
+    if not isinstance(model, dict) or model.get("arePointsAvailable"):
+        return False
+    try:
+        points = int(model.get("points") or 0)
+    except (TypeError, ValueError):
+        points = 0
+    if points <= 0:
+        return False
+    credit_at = _parse_points_stamp(model.get("pointsDate"))
+    if credit_at is None:
+        return False
+    if now is None:
+        now = datetime.now(timezone.utc)
+    elif now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    return credit_at <= now
 
 
 def earned_stats(receipts: Iterable[dict]) -> dict:

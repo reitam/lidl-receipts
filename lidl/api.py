@@ -249,5 +249,79 @@ def fetch_all(
     }
 
 
+def refresh_pending_points(
+    client: LidlClient,
+    receipts_dir: Path,
+    *,
+    now=None,
+    delay: float = 0.25,
+    progress: Progress | None = None,
+) -> dict:
+    """Az esedékes, még függő pontú nyugták újraletöltése.
+
+    A vásárlás napján letöltött nyugta JSON a pontokat még függőben
+    (``arePointsAvailable: false``) tartalmazza a másnapi jóváírás
+    dátumával. Ha a jóváírás napja eljött, a részletes nyugta újrakérése
+    már a jóváírt állapotot és a valódi lejárati dátumot adja vissza.
+    """
+    from .points import pending_credit_due
+
+    say = progress or (lambda _message: None)
+    root = Path(receipts_dir)
+    checked = 0
+    refreshed = 0
+    errors: list[tuple[str, str]] = []
+    updated_ids: list[str] = []
+    if not root.is_dir():
+        return {"checked": 0, "refreshed": 0, "errors": [], "updated_ids": []}
+
+    for path in sorted(root.glob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        if not pending_credit_due(data.get("collectingModel"), now):
+            continue
+        ticket_id = str(data.get("id") or path.stem)
+        checked += 1
+        try:
+            detail = client.ticket(ticket_id)
+        except AuthError:
+            raise
+        except Exception as exc:  # egy hibás nyugta ne állítsa meg az egészet
+            errors.append((ticket_id, str(exc)))
+            say(f"  {ticket_id}: pont-frissítés hiba: {str(exc)[:100]}")
+            continue
+        model = detail.get("collectingModel") if isinstance(detail, dict) else None
+        if not isinstance(model, dict) or not model.get("arePointsAvailable"):
+            # Az API még mindig függőben látja (pl. épp most fordult a nap).
+            continue
+        if not detail.get("id"):
+            detail["id"] = ticket_id
+        tmp = path.with_suffix(".json.tmp")
+        try:
+            tmp.write_text(
+                json.dumps(detail, indent=2, ensure_ascii=False), encoding="utf-8"
+            )
+            os.replace(tmp, path)
+        except OSError as exc:
+            errors.append((ticket_id, str(exc)))
+            continue
+        refreshed += 1
+        updated_ids.append(ticket_id)
+        say(f"  {ticket_id}: pont jóváírva ({model.get('points')} pont)")
+        if delay:
+            time.sleep(delay)
+
+    return {
+        "checked": checked,
+        "refreshed": refreshed,
+        "errors": errors,
+        "updated_ids": updated_ids,
+    }
+
+
 def iter_receipt_files(receipts_dir: Path) -> Iterable[Path]:
     return sorted(Path(receipts_dir).glob("*.json"))

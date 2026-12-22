@@ -651,7 +651,10 @@ class ReceiptStore:
                 try:
                     if not entry.is_dir():
                         continue
-                    mtime_ns = entry.stat().st_mtime_ns
+                    # Windows-on a scandir DirEntry.stat() az APA könyvtár
+                    # enumerálásából származó, elavult mtime-ot adhat; a
+                    # friss értékhez közvetlen stat kell.
+                    mtime_ns = os.stat(entry.path).st_mtime_ns
                     cached = self._pdf_cache.get(entry.name)
                     if cached is not None and cached[0] == mtime_ns:
                         count = cached[1]
