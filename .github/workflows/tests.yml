@@ -22,4 +22,8 @@ jobs:
       - name: Tesztek
         run: python -m unittest discover -s tests -v
       - name: Függőség-audit
-        run: pip-audit -r requirements.txt
+        # Átmeneti kivétel: a Pillow 13.0.0 a legfrissebb kiadás, a
+        # CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9) javítása még nincs kiadva;
+        # az app csak QR/kód képet generál vele, külső képet nem dolgoz fel.
+        # Ha megjelenik a javított Pillow, ezt a kivételt törölni kell.
+        run: pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940
